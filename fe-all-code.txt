@@ -1,0 +1,1802 @@
+===== FILE: package.json =====
+{"name":"squidnet-web","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start"},"dependencies":{"next":"^16.5.3","next-themes":"^0.4.6","react":"^19.3.1","react-dom":"^19.3.1"},"devDependencies":{"@tailwindcss/postcss":"^4.3.5","@types/node":"^26.6.12","@types/react":"^19.3.4","@types/react-dom":"^19.3.0","tailwindcss":"^4.3.5","typescript":"^5.9.3"}}
+
+===== FILE: next.config.ts =====
+import type { NextConfig } from 'next';
+const config: NextConfig = { images: { qualities: [75, 90], remotePatterns: [{ protocol: 'https', hostname: 'ydgpjpojgaotobbblefu.supabase.co', pathname: '/storage/v1/object/public/**' }] } };
+export default config;
+
+
+===== FILE: src\app\admin\banners\page.tsx =====
+'use client';
+import Image from 'next/image';
+import { Field, formValues, Upload, useAction } from '@/components/admin/common';
+import { useMine } from '@/components/Tickets';
+
+type Banner = { _id: string; title: string; subtitle?: string; linkUrl?: string; sortOrder: number; isActive: boolean; image?: { url: string } };
+const BASE = '/api/admin/banners';
+
+export default function Page() {
+  const { data, error, load } = useMine<Banner[]>(BASE);
+  const { run, busy, note } = useAction(load);
+  const fields = (b?: Banner) => (
+    <>
+      <Field label="Judul" name="title" defaultValue={b?.title} required minLength={2} /><Field label="Subjudul" name="subtitle" defaultValue={b?.subtitle} />
+      <Field label="Link (/shop atau https://…)" name="linkUrl" defaultValue={b?.linkUrl} /><Field label="Urutan" name="sortOrder" type="number" min={0} defaultValue={b?.sortOrder ?? 0} />
+    </>
+  );
+  return (
+    <>
+      <h1 className="text-2xl font-black">Banner Halaman Depan</h1>
+      <p className="text-sm text-muted">Ukuran 1600×600, maks 2 MB. Banner tampil setelah diberi gambar, paling lambat sekitar 1 menit.</p>
+      {(note || error) && <p role="status" className="card">{note || error}</p>}
+      <form className="card grid gap-3 md:grid-cols-3" onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; if (await run(BASE, 'POST', formValues(form, ['sortOrder']))) form.reset(); }}>
+        {fields()}<button className="btn" disabled={busy}>+ Buat banner</button>
+      </form>
+      {data?.map((b) => (
+        <div key={b._id} className="card space-y-3">
+          {b.image && <Image src={b.image.url} alt={b.title} width={1600} height={600} quality={90} className="aspect-[8/3] w-full rounded-2xl object-cover" />}
+          <form className="grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); void run(`${BASE}/${b._id}`, 'PATCH', formValues(e.currentTarget, ['sortOrder'])); }}>
+            {fields(b)}<button className="btn" disabled={busy}>Simpan</button>
+          </form>
+          <div className="flex flex-wrap gap-3">
+            <Upload field="image" onPick={(form) => run(`${BASE}/${b._id}/image`, 'POST', form)} />
+            <button className="ghost" disabled={busy} onClick={() => run(`${BASE}/${b._id}`, 'PATCH', { isActive: !b.isActive })}>{b.isActive ? 'Sembunyikan' : 'Tampilkan'}</button>
+            <button className="ghost text-red-500" disabled={busy} onClick={() => confirm('Hapus banner ini?') && run(`${BASE}/${b._id}`, 'DELETE')}>Hapus</button>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+
+===== FILE: src\app\admin\layout.tsx =====
+'use client';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { useAuth } from '@/lib/auth';
+
+const MENU: [string, string, string[]][] = [
+  ['/admin', 'Produk', ['ADMIN']],
+  ['/admin/services', 'Layanan', ['ADMIN']],
+  ['/admin/banners', 'Banner', ['ADMIN']],
+  ['/admin/orders', 'Order', ['ADMIN', 'STAFF_GUDANG']],
+  ['/admin/tickets', 'Tiket Servis', ['ADMIN', 'TEKNISI']],
+  ['/admin/stock', 'Stok', ['ADMIN', 'STAFF_GUDANG']],
+];
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  const path = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace(`/login?next=${encodeURIComponent(path)}`);
+    }
+  }, [loading, user, path, router]);
+
+  if (loading || !user) {
+    return <div className="card py-10 text-center text-muted">Memuat panel operasional…</div>;
+  }
+
+  const allowed = MENU.filter(([, , roles]) => roles.includes(user.role));
+  const canView = allowed.some(([href]) => href === path);
+
+  return (
+    <div className="space-y-6">
+      <div className="card flex flex-wrap items-center justify-between gap-4 border-brand/30 bg-brand/5">
+        <div>
+          <span className="inline-block rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-surface">
+            Panel Operasional • {user.role}
+          </span>
+          <h1 className="mt-1.5 text-xl font-black">Halo, {user.name}</h1>
+        </div>
+        <Link href="/" className="ghost text-sm">
+          ← Lihat Web Publik
+        </Link>
+      </div>
+
+      {allowed.length > 0 && (
+        <nav className="flex flex-wrap gap-2 border-b border-line pb-4">
+          {allowed.map(([href, name]) => (
+            <Link key={href} className={href === path ? 'btn text-sm' : 'ghost text-sm'} href={href}>
+              {name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {canView ? (
+        children
+      ) : (
+        <div className="card space-y-3 py-8 text-center">
+          <p className="font-bold">Akun dengan role {user.role} tidak memiliki akses ke halaman ini.</p>
+          <div className="flex justify-center gap-3">
+            <Link className="ghost" href="/">Kembali ke Beranda</Link>
+            <Link className="btn" href={`/login?next=${encodeURIComponent(path)}`}>Masuk Akun Lain</Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+===== FILE: src\app\admin\orders\page.tsx =====
+'use client';
+import { useState } from 'react';
+import { useAction } from '@/components/admin/common';
+import { useMine } from '@/components/Tickets';
+import { rupiah } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+
+type Item = { productId: string; productName: string; quantity: number; requiresSerialNumber: boolean; serialNumbers: string[] };
+type Order = { id: string; orderNumber: string; status: string; totalAmount: number; shippingMethod: string; items: Item[]; customerDetails: { fullName: string; phoneNumber: string; address?: string; notes?: string }; trackingNumber: string | null; paymentReview?: { required: boolean; reason?: string }; refundStatus: string | null };
+const STATUSES = ['PENDING_PAYMENT', 'PAID', 'PACKING', 'SHIPPED', 'READY_FOR_PICKUP', 'COMPLETED', 'EXPIRED', 'CANCELLED'];
+
+export default function Page() {
+  const [status, setStatus] = useState('PAID');
+  const [page, setPage] = useState(1);
+  const { data, error, load } = useMine<Order[]>(`/api/orders?page=${page}&limit=10${status && `&status=${status}`}`);
+  const { run, busy, note } = useAction(load);
+  const { user } = useAuth();
+
+  function fulfil(e: React.FormEvent<HTMLFormElement>, o: Order) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const serials = o.items.filter((i) => i.requiresSerialNumber).map((i) => ({ productId: i.productId, serialNumbers: String(f.get(i.productId)).split(/[\n,]+/).map((s) => s.trim()).filter(Boolean) }));
+    void run(`/api/orders/${o.id}/status`, 'PATCH', o.shippingMethod === 'PICKUP'
+      ? { status: 'READY_FOR_PICKUP', serials }
+      : { status: 'SHIPPED', serials, courierName: String(f.get('courierName')), trackingNumber: String(f.get('trackingNumber')) });
+  }
+  return (
+    <>
+      <h1 className="text-2xl font-black">Order</h1>
+      <select className="field" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">Semua status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+      {(note || error) && <p role="status" className="card">{note || error}</p>}
+      {data && !data.length && <p className="card">Tidak ada order.</p>}
+      {data?.map((o) => (
+        <div key={o.id} className="card space-y-2">
+          <p><b>{o.orderNumber}</b> · {o.status} · {rupiah(o.totalAmount)} · {o.shippingMethod}</p>
+          <p className="text-sm text-muted">{o.customerDetails.fullName} · {o.customerDetails.phoneNumber} {o.customerDetails.address} {o.customerDetails.notes}</p>
+          {o.items.map((i) => <p key={i.productId} className="text-sm">{i.productName} × {i.quantity} {i.serialNumbers.join(', ')}</p>)}
+          {o.paymentReview?.required && <p className="text-red-500">Perlu ditinjau: {o.paymentReview.reason}</p>}
+          {o.status === 'PAID' && <button className="btn" disabled={busy} onClick={() => run(`/api/orders/${o.id}/status`, 'PATCH', { status: 'PACKING' })}>Mulai kemas</button>}
+          {o.status === 'PACKING' && (
+            <form className="space-y-2" onSubmit={(e) => fulfil(e, o)}>
+              {o.items.filter((i) => i.requiresSerialNumber).map((i) => <textarea key={i.productId} className="field" name={i.productId} required placeholder={`${i.quantity} serial number ${i.productName} (satu per baris)`} />)}
+              {o.shippingMethod === 'MANUAL_SHIPPING' && <><input className="field" name="courierName" required placeholder="Kurir" /><input className="field" name="trackingNumber" required placeholder="Nomor resi" /></>}
+              <button className="btn" disabled={busy}>{o.shippingMethod === 'PICKUP' ? 'Siap diambil' : 'Kirim'}</button>
+            </form>
+          )}
+          {['SHIPPED', 'READY_FOR_PICKUP'].includes(o.status) && <button className="btn" disabled={busy} onClick={() => confirm('Tandai selesai?') && run(`/api/orders/${o.id}/status`, 'PATCH', { status: 'COMPLETED' })}>Selesai</button>}
+          {user?.role === 'ADMIN' && ['PAID', 'PACKING'].includes(o.status) && <button className="ghost text-red-500" disabled={busy} onClick={() => confirm('Batalkan? Stok kembali, refund dilakukan manual di Midtrans.') && run(`/api/orders/${o.id}/cancel`, 'POST', { note: 'Dibatalkan admin' })}>Batalkan</button>}
+          {user?.role === 'ADMIN' && (o.paymentReview?.required || o.refundStatus === 'PENDING') && <button className="ghost" disabled={busy} onClick={() => confirm('Refund sudah dilakukan di Midtrans?') && run(`/api/orders/${o.id}/payment-review`, 'PATCH', { note: 'Refund selesai', refundStatus: 'DONE' })}>Tandai refund selesai</button>}
+        </div>
+      ))}
+      <div className="flex gap-2"><button className="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>Sebelumnya</button><button className="ghost" disabled={(data?.length ?? 0) < 10} onClick={() => setPage(page + 1)}>Berikutnya</button></div>
+    </>
+  );
+}
+
+
+===== FILE: src\app\admin\page.tsx =====
+'use client';
+import Image from 'next/image';
+import { useState } from 'react';
+import { Field, formValues, Upload, useAction } from '@/components/admin/common';
+import { useMine } from '@/components/Tickets';
+
+type Product = { id: string; sku: string; name: string; brand: string; shortCaption: string; costPrice: number; sellingPrice: number; stockOnHand: number; isActive: boolean; images: { url: string; storagePath: string }[] };
+const CATEGORIES = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'STORAGE', 'PSU', 'CASE', 'COOLER', 'MONITOR', 'PERIPHERAL', 'ACCESSORY'];
+const NUMBERS = ['costPrice', 'sellingPrice', 'initialStock', 'weightGrams', 'lengthCm', 'widthCm', 'heightCm'];
+const BASE = '/api/admin/products';
+
+export default function Page() {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const { data, error, load } = useMine<Product[]>(`${BASE}?page=${page}&limit=10&search=${encodeURIComponent(search)}`);
+  const { run, busy, note } = useAction(load);
+
+  async function create(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const { lengthCm, widthCm, heightCm, ...body } = formValues(form, NUMBERS);
+    if (await run(BASE, 'POST', { ...body, dimensions: { lengthCm, widthCm, heightCm } })) form.reset();
+  }
+  return (
+    <>
+      <h1 className="text-2xl font-black">Produk</h1>
+      {(note || error) && <p role="status" className="card">{note || error}</p>}
+      <details className="card">
+        <summary className="cursor-pointer font-black">+ Tambah produk</summary>
+        <form onSubmit={create} className="mt-3 grid gap-3 md:grid-cols-3">
+          <Field label="SKU" name="sku" required /><Field label="Nama" name="name" required minLength={3} /><Field label="Merek" name="brand" required />
+          <label className="text-sm text-muted">Kategori<select className="field text-ink" name="category">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <Field label="Deskripsi singkat" name="shortCaption" required minLength={3} />
+          <Field label="Harga modal" name="costPrice" type="number" min={0} required /><Field label="Harga jual" name="sellingPrice" type="number" min={1} required />
+          <Field label="Stok awal" name="initialStock" type="number" min={0} defaultValue={0} /><Field label="Berat (gram)" name="weightGrams" type="number" min={1} required />
+          <Field label="Panjang (cm)" name="lengthCm" type="number" min={1} required /><Field label="Lebar (cm)" name="widthCm" type="number" min={1} required /><Field label="Tinggi (cm)" name="heightCm" type="number" min={1} required />
+          <button className="btn" disabled={busy}>Simpan produk</button>
+        </form>
+      </details>
+      <input className="field" placeholder="Cari nama atau SKU" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+      {data?.map((p) => (
+        <details key={p.id} className="card">
+          <summary className="cursor-pointer"><b>{p.name}</b> · {p.sku} · stok {p.stockOnHand}{!p.isActive && ' · nonaktif'}</summary>
+          <form className="mt-3 grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); void run(`${BASE}/${p.id}`, 'PATCH', formValues(e.currentTarget, NUMBERS)); }}>
+            <Field label="Nama" name="name" defaultValue={p.name} required /><Field label="Merek" name="brand" defaultValue={p.brand} required /><Field label="Deskripsi singkat" name="shortCaption" defaultValue={p.shortCaption} required />
+            <Field label="Harga modal" name="costPrice" type="number" min={0} defaultValue={p.costPrice} required /><Field label="Harga jual" name="sellingPrice" type="number" min={1} defaultValue={p.sellingPrice} required />
+            <button className="btn" disabled={busy}>Simpan</button>
+          </form>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            {p.images.map((img) => (
+              <div key={img.storagePath} className="text-center">
+                <Image src={img.url} alt={p.name} width={200} height={200} quality={90} className="size-24 rounded-2xl object-cover" />
+                <button className="text-xs text-red-500" disabled={busy} onClick={() => confirm('Hapus gambar ini?') && run(`${BASE}/${p.id}/images`, 'DELETE', { storagePath: img.storagePath })}>Hapus</button>
+              </div>
+            ))}
+            <Upload field="images" multiple onPick={(form) => run(`${BASE}/${p.id}/images`, 'POST', form)} />
+            {p.isActive ? <button className="ghost text-red-500" disabled={busy} onClick={() => confirm(`Nonaktifkan ${p.name}?`) && run(`${BASE}/${p.id}`, 'DELETE')}>Nonaktifkan</button>
+              : <button className="ghost" disabled={busy} onClick={() => run(`${BASE}/${p.id}`, 'PATCH', { isActive: true })}>Aktifkan</button>}
+          </div>
+        </details>
+      ))}
+      <div className="flex gap-2">
+        <button className="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>Sebelumnya</button>
+        <button className="ghost" disabled={(data?.length ?? 0) < 10} onClick={() => setPage(page + 1)}>Berikutnya</button>
+      </div>
+    </>
+  );
+}
+
+
+===== FILE: src\app\admin\services\page.tsx =====
+'use client';
+import Image from 'next/image';
+import { Field, formValues, Upload, useAction } from '@/components/admin/common';
+import { useMine } from '@/components/Tickets';
+
+type Service = { _id: string; name: string; description: string; basePrice: number; diagnosisFee: number; estimatedDays: number; isActive: boolean; image?: { url: string } };
+const BASE = '/api/admin/services';
+
+export default function Page() {
+  const { data, error, load } = useMine<Service[]>(BASE);
+  const { run, busy, note } = useAction(load);
+  return (
+    <>
+      <h1 className="text-2xl font-black">Layanan Servis</h1>
+      {(note || error) && <p role="status" className="card">{note || error}</p>}
+      {data?.map((s) => (
+        <div key={s._id} className="card space-y-3">
+          <form className="grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); void run(`${BASE}/${s._id}`, 'PATCH', formValues(e.currentTarget, ['basePrice', 'diagnosisFee', 'estimatedDays'])); }}>
+            <Field label="Nama" name="name" defaultValue={s.name} required /><Field label="Harga mulai" name="basePrice" type="number" min={0} defaultValue={s.basePrice} required />
+            <Field label="Biaya diagnosa" name="diagnosisFee" type="number" min={0} defaultValue={s.diagnosisFee} required /><Field label="Estimasi (hari)" name="estimatedDays" type="number" min={1} defaultValue={s.estimatedDays} required />
+            <Field label="Deskripsi" name="description" defaultValue={s.description} required minLength={5} />
+            <button className="btn" disabled={busy}>Simpan</button>
+          </form>
+          <div className="flex flex-wrap items-center gap-3">
+            {s.image && <Image src={s.image.url} alt={s.name} width={320} height={200} quality={90} className="h-24 w-40 rounded-2xl object-cover" />}
+            <Upload field="image" onPick={(form) => run(`${BASE}/${s._id}/image`, 'POST', form)} />
+            {s.image && <button className="ghost text-red-500" disabled={busy} onClick={() => confirm('Hapus gambar?') && run(`${BASE}/${s._id}/image`, 'DELETE')}>Hapus gambar</button>}
+            <button className="ghost" disabled={busy} onClick={() => run(`${BASE}/${s._id}`, 'PATCH', { isActive: !s.isActive })}>{s.isActive ? 'Sembunyikan' : 'Tampilkan'}</button>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+
+===== FILE: src\app\admin\stock\page.tsx =====
+'use client';
+import { useState } from 'react';
+import { useAction } from '@/components/admin/common';
+import { useMine } from '@/components/Tickets';
+
+type Stock = { id: string; sku: string; name: string; stockOnHand: number; stockReserved: number; availableStock: number; minStockThreshold: number };
+
+export default function Page() {
+  const [search, setSearch] = useState('');
+  const { data, error, load } = useMine<Stock[]>(`/api/stock/products?limit=30&search=${encodeURIComponent(search)}`);
+  const { run, busy, note } = useAction(load);
+  return (
+    <>
+      <h1 className="text-2xl font-black">Stok</h1>
+      <input className="field" placeholder="Cari nama atau SKU" value={search} onChange={(e) => setSearch(e.target.value)} />
+      {(note || error) && <p role="status" className="card">{note || error}</p>}
+      {data?.map((p) => (
+        <div key={p.id} className="card space-y-2">
+          <p><b>{p.name}</b> · {p.sku}</p>
+          <p className={p.availableStock <= p.minStockThreshold ? 'text-red-500' : 'text-muted'}>Fisik {p.stockOnHand} · dipesan {p.stockReserved} · tersedia {p.availableStock}</p>
+          <form className="flex flex-wrap gap-2" onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; if (await run('/api/stock/restock', 'POST', { productId: p.id, quantity: Number(new FormData(form).get('quantity')) })) form.reset(); }}>
+            <input className="field !w-32" name="quantity" type="number" min={1} required placeholder="Jumlah" /><button className="btn" disabled={busy}>Stok masuk</button>
+          </form>
+          <form className="flex flex-wrap gap-2" onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const f = new FormData(form); if (await run('/api/stock/adjustment', 'POST', { productId: p.id, countedStock: Number(f.get('counted')), note: String(f.get('note')) })) form.reset(); }}>
+            <input className="field !w-32" name="counted" type="number" min={0} required placeholder="Hitung fisik" /><input className="field !w-64" name="note" required minLength={5} placeholder="Alasan opname" /><button className="ghost" disabled={busy}>Opname</button>
+          </form>
+        </div>
+      ))}
+    </>
+  );
+}
+
+
+===== FILE: src\app\admin\tickets\page.tsx =====
+'use client';
+import { useState } from 'react';
+import { useAction } from '@/components/admin/common';
+import { useMine } from '@/components/Tickets';
+import { api, rupiah } from '@/lib/api';
+
+type Part = { productId: string; productName: string; quantity: number; requiresSerialNumber?: boolean };
+type Ticket = { id: string; ticketNumber: string; status: string; serviceName: string; complaint: string; customerDetails: { fullName: string; phoneNumber: string }; device: { brand: string; model: string }; diagnosis: string | null; laborCost: number; parts: Part[]; amountDue: number; paidAt: string | null };
+type Run = ReturnType<typeof useAction>['run'];
+const STATUSES = ['BOOKED', 'RECEIVED', 'DIAGNOSING', 'WAITING_APPROVAL', 'IN_PROGRESS', 'READY_FOR_PICKUP', 'COMPLETED', 'CANCELLED'];
+
+function QuoteForm({ t, run, busy }: { t: Ticket; run: Run; busy: boolean }) {
+  const [parts, setParts] = useState<Part[]>(t.parts);
+  const [found, setFound] = useState<{ id: string; name: string; sellingPrice: number }[]>([]);
+  async function search(q: string) {
+    if (q.length < 2) return setFound([]);
+    const r = await api<typeof found>(`/api/products?limit=5&search=${encodeURIComponent(q)}`).catch(() => null);
+    setFound(r?.data ?? []);
+  }
+  return (
+    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void run(`/api/service-tickets/${t.id}/quote`, 'PUT', { diagnosis: String(f.get('diagnosis')), laborCost: Number(f.get('laborCost')), parts: parts.map(({ productId, quantity }) => ({ productId, quantity })) }); }}>
+      <textarea className="field" name="diagnosis" required minLength={5} defaultValue={t.diagnosis ?? ''} placeholder="Hasil diagnosa" />
+      <input className="field" name="laborCost" type="number" min={0} required defaultValue={t.laborCost || ''} placeholder="Biaya jasa" />
+      <input className="field" placeholder="Cari sparepart…" onChange={(e) => void search(e.target.value)} />
+      {found.map((p) => <button type="button" key={p.id} className="ghost mr-2" onClick={() => { if (!parts.some((x) => x.productId === p.id)) setParts([...parts, { productId: p.id, productName: p.name, quantity: 1 }]); setFound([]); }}>+ {p.name} ({rupiah(p.sellingPrice)})</button>)}
+      {parts.map((p) => (
+        <div key={p.productId} className="flex items-center gap-2 text-sm">
+          <span className="flex-1">{p.productName}</span>
+          <input className="field !w-20" type="number" min={1} max={20} value={p.quantity} onChange={(e) => setParts(parts.map((x) => (x.productId === p.productId ? { ...x, quantity: Number(e.target.value) } : x)))} />
+          <button type="button" className="text-red-500" onClick={() => setParts(parts.filter((x) => x.productId !== p.productId))}>Hapus</button>
+        </div>
+      ))}
+      <button className="btn" disabled={busy}>Kirim quote</button>
+    </form>
+  );
+}
+
+export default function Page() {
+  const [status, setStatus] = useState('BOOKED');
+  const { data, error, load } = useMine<Ticket[]>(`/api/service-tickets?limit=50${status && `&status=${status}`}`);
+  const { run, busy, note } = useAction(load);
+  const move = (t: Ticket, next: string, extra = {}) => run(`/api/service-tickets/${t.id}/status`, 'PATCH', { status: next, ...extra });
+  return (
+    <>
+      <h1 className="text-2xl font-black">Tiket Servis</h1>
+      <select className="field" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Semua status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+      {(note || error) && <p role="status" className="card">{note || error}</p>}
+      {data && !data.length && <p className="card">Tidak ada tiket.</p>}
+      {data?.map((t) => (
+        <div key={t.id} className="card space-y-2">
+          <p><b>{t.ticketNumber}</b> · {t.status} · {t.serviceName}</p>
+          <p className="text-sm text-muted">{t.customerDetails.fullName} · {t.customerDetails.phoneNumber} · {t.device.brand} {t.device.model}: {t.complaint}</p>
+          {t.status === 'BOOKED' && <button className="btn" disabled={busy} onClick={() => move(t, 'RECEIVED')}>Unit diterima</button>}
+          {t.status === 'RECEIVED' && <button className="btn" disabled={busy} onClick={() => move(t, 'DIAGNOSING')}>Mulai diagnosa</button>}
+          {['DIAGNOSING', 'WAITING_APPROVAL'].includes(t.status) && <QuoteForm t={t} run={run} busy={busy} />}
+          {t.status === 'IN_PROGRESS' && (
+            <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void move(t, 'READY_FOR_PICKUP', { serials: t.parts.filter((p) => p.requiresSerialNumber).map((p) => ({ productId: p.productId, serialNumbers: String(f.get(p.productId)).split(/[\n,]+/).map((s) => s.trim()).filter(Boolean) })) }); }}>
+              {t.parts.filter((p) => p.requiresSerialNumber).map((p) => <textarea key={p.productId} className="field" name={p.productId} required placeholder={`${p.quantity} serial number ${p.productName}`} />)}
+              <button className="btn" disabled={busy}>Selesai dikerjakan</button>
+            </form>
+          )}
+          {t.status === 'READY_FOR_PICKUP' && (t.amountDue > 0 && !t.paidAt ? <p>Menunggu pembayaran {rupiah(t.amountDue)}</p> : <button className="btn" disabled={busy} onClick={() => confirm('Unit sudah diserahkan?') && move(t, 'COMPLETED')}>Serahkan unit</button>)}
+        </div>
+      ))}
+    </>
+  );
+}
+
+
+===== FILE: src\app\cart\page.tsx =====
+import { CartView } from '@/components/Shop';
+export default function Page() { return <CartView />; }
+
+
+===== FILE: src\app\checkout\page.tsx =====
+import { CheckoutForm } from '@/components/Shop';
+export default function Page() { return <CheckoutForm />; }
+
+
+===== FILE: src\app\globals.css =====
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --line: #e2e8f0;
+  --ink: #0f172a;
+  --muted: #526077;
+  --brand: #2f6bff;
+}
+
+.dark {
+  --bg: #0b0f19;
+  --surface: #121826;
+  --line: #23304a;
+  --ink: #eef4ff;
+  --muted: #94a3b8;
+  --brand: #00f0ff;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  padding: 1.25rem;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.05);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dark .card {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0.7rem 1rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.9rem;
+  padding: 0.65rem 1.15rem;
+  font-weight: 800;
+  background: var(--brand);
+  color: var(--surface);
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 0.9rem;
+  padding: 0.6rem 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ghost:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+
+===== FILE: src\app\layout.tsx =====
+import type { Metadata } from 'next';
+import { ThemeProvider } from 'next-themes';
+import { Navbar } from '@/components/Navbar';
+import { AuthProvider } from '@/lib/auth';
+import { CartProvider } from '@/lib/cart';
+import './globals.css';
+
+export const metadata: Metadata = { title: 'SQUID.NET Bandar Lampung | Warnet Gaming, Rental PS3/PS4 & Jasa Service PC' };
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="id" suppressHydrationWarning>
+      <body>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+          <AuthProvider><CartProvider><Navbar />
+          <main className="mx-auto max-w-6xl space-y-14 px-4 py-8">{children}</main></CartProvider></AuthProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
+
+
+===== FILE: src\app\login\page.tsx =====
+import { Suspense } from 'react';
+import { AuthForm } from '@/components/AuthForm';
+
+export default function Page() {
+  return <Suspense><AuthForm mode="login" /></Suspense>;
+}
+
+
+===== FILE: src\app\my-services\page.tsx =====
+import { TicketList } from '@/components/Tickets';
+export default function Page() { return <TicketList />; }
+
+
+===== FILE: src\app\my-services\[id]\page.tsx =====
+import { TicketDetail } from '@/components/Tickets';
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  return <TicketDetail id={encodeURIComponent((await params).id)} />;
+}
+
+
+===== FILE: src\app\orders\page.tsx =====
+import { OrderList } from '@/components/Shop';
+export default function Page() { return <OrderList />; }
+
+
+===== FILE: src\app\orders\[id]\page.tsx =====
+import { OrderDetail } from '@/components/Shop';
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  return <OrderDetail id={encodeURIComponent((await params).id)} />;
+}
+
+
+===== FILE: src\app\page.tsx =====
+/* eslint-disable @next/next/no-img-element */
+import Image from 'next/image';
+import Link from 'next/link';
+import { ServiceCard, type Service } from '@/components/ServiceCard';
+import { Warnet } from '@/components/Warnet';
+import { WA } from '@/data/warnet';
+import { getPublic, rupiah } from '@/lib/api';
+
+export const revalidate = 60;
+
+type Banner = { _id: string; title: string; subtitle?: string; linkUrl?: string; image: { url: string } };
+type Product = { id: string; slug: string; name: string; brand: string; sellingPrice: number; availableStock: number; images: { url: string }[] };
+
+const PILLARS = [
+  {
+    badge: 'Pilar #1',
+    title: 'Warnet & Rental PS3/PS4',
+    desc: 'PC Regular & VIP layar lega, bisa request game, Wi-Fi kencang, plus makanan & minuman dingin.',
+    href: '#warnet',
+    cta: 'Cek Tarif Paket',
+    icon: '🎮',
+  },
+  {
+    badge: 'Pilar #2',
+    title: 'Jasa Service PC & Laptop',
+    desc: 'Rakit PC custom, cleaning & repaste, upgrade SSD/RAM, sampai troubleshooting dengan tracking tiket online.',
+    href: '/services',
+    cta: 'Booking Servis',
+    icon: '🛠️',
+  },
+  {
+    badge: 'Toko Resmi',
+    title: 'Komponen & Aksesoris',
+    desc: 'Sparepart dan aksesoris komputer bergaransi, stok real-time, dan pembayaran aman via Midtrans.',
+    href: '/shop',
+    cta: 'Belanja Komponen',
+    icon: '⚡',
+  },
+];
+
+const REVIEWS = [
+  {
+    name: 'Raka Pratama',
+    tag: 'Gamer PC VIP',
+    quote: 'Tempatnya dingin dan nyaman buat mabar lama. PC VIP mulus banget, bisa request game juga tanpa ribet.',
+  },
+  {
+    name: 'Dimas Saputra',
+    tag: 'Pelanggan Servis',
+    quote: 'Laptop sempat panas dan lemot, habis cleaning repaste plus upgrade SSD di sini langsung ngebut lagi. Transparan biayanya.',
+  },
+  {
+    name: 'Andi Kurniawan',
+    tag: 'Rental PS4',
+    quote: 'Lokasi gampang dicari di Telukbetung, stik PS aman terawat, harga paketnya bersahabat buat nongkrong bareng teman.',
+  },
+];
+
+export default async function Home() {
+  const [banners, services, products] = await Promise.all([
+    getPublic<Banner[]>('/api/banners'),
+    getPublic<Service[]>('/api/services'),
+    getPublic<Product[]>('/api/products?limit=4'),
+  ]);
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ComputerRepair',
+    name: 'SQUID.NET',
+    telephone: '+6281929967726',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Jl. Laksamana Malahayati No. 16, Pesawahan, Telukbetung Selatan',
+      addressLocality: 'Bandar Lampung',
+      addressRegion: 'Lampung',
+      postalCode: '35224',
+      addressCountry: 'ID',
+    },
+    aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.3, reviewCount: 117 },
+  };
+
+  return (
+    <div className="space-y-16 pb-10">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+
+      {/* HERO / BANNER DINAMIS */}
+      <section className="space-y-5">
+        {banners?.length ? (
+          <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
+            {banners.map((b) => (
+              <a
+                key={b._id}
+                href={b.linkUrl ?? '#toko'}
+                className="group relative w-full shrink-0 snap-center overflow-hidden rounded-3xl border border-line"
+              >
+                <img
+                  src={b.image.url}
+                  alt={b.title}
+                  className="aspect-[8/3] w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent p-6 text-white md:p-8">
+                  <p className="text-xl font-black md:text-3xl">{b.title}</p>
+                  {b.subtitle && <p className="mt-1 max-w-2xl text-sm text-slate-200 md:text-base">{b.subtitle}</p>}
+                </div>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div className="relative overflow-hidden rounded-3xl border border-brand/20 bg-gradient-to-br from-[#132b7a] via-[#1d4ed8] to-[#0891b2] p-8 text-white shadow-xl md:p-14">
+            <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
+            <div className="relative max-w-3xl space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-xs font-bold backdrop-blur-sm">
+                <span className="text-amber-300">★ 4.3</span>
+                <span>117+ Ulasan Google • Bandar Lampung</span>
+              </div>
+              <h1 className="text-3xl font-black leading-tight tracking-tight md:text-5xl">
+                Warnet Gaming, Rental PS &amp; Jasa Service PC Terpercaya di Telukbetung.
+              </h1>
+              <p className="max-w-2xl text-sm text-blue-100 md:text-base">
+                Mabar nyaman di PC Regular/VIP dan PS3/PS4, servis laptop &amp; rakit PC dengan pantauan tiket online, hingga beli komponen bergaransi di satu tempat.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1 text-sm font-bold">
+                <a href="#warnet" className="rounded-xl bg-white px-5 py-3 text-slate-950 transition hover:bg-blue-50">
+                  Lihat Tarif Warnet
+                </a>
+                <Link href="/services" className="rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-white backdrop-blur-sm transition hover:bg-white/20">
+                  Booking Service PC
+                </Link>
+                <Link href="/shop" className="rounded-xl border border-white/30 bg-slate-950/30 px-5 py-3 text-white backdrop-blur-sm transition hover:bg-slate-950/50">
+                  Toko Komponen
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* PORTAL 3 PILAR */}
+        <div className="grid gap-4 md:grid-cols-3">
+          {PILLARS.map((item) => (
+            <Link
+              key={item.title}
+              href={item.href}
+              className="card group flex flex-col justify-between gap-4 hover:-translate-y-1 hover:border-brand/60"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand/10 text-xl">
+                    {item.icon}
+                  </span>
+                  <span className="rounded-full border border-line bg-bg px-3 py-1 text-[11px] font-bold text-muted">
+                    {item.badge}
+                  </span>
+                </div>
+                <h2 className="text-lg font-black">{item.title}</h2>
+                <p className="text-sm leading-relaxed text-muted">{item.desc}</p>
+              </div>
+              <span className="text-sm font-extrabold text-brand group-hover:underline">
+                {item.cta} →
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* WARNET & CONSOLE */}
+      <Warnet />
+
+      {/* JASA SERVICE */}
+      <section id="service" className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-widest text-brand">Pilar Layanan</p>
+            <h2 className="mt-1 text-2xl font-black md:text-3xl">Jasa Service PC &amp; Laptop</h2>
+            <p className="mt-1 text-sm text-muted">Transparan dari diagnosa sampai selesai. Bisa booking online atau konsultasi langsung.</p>
+          </div>
+          <Link href="/services" className="ghost text-sm">
+            Lihat Semua Layanan →
+          </Link>
+        </div>
+        {!services?.length ? (
+          <div className="card text-sm text-muted">Daftar layanan belum bisa dimuat saat ini.</div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {services.map((s) => (
+              <ServiceCard key={s._id} s={s} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* TOKO KOMPONEN */}
+      <section id="toko" className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-widest text-brand">Stok Real-Time</p>
+            <h2 className="mt-1 text-2xl font-black md:text-3xl">Toko Komponen</h2>
+            <p className="mt-1 text-sm text-muted">Sparepart dan aksesoris pilihan, bergaransi resmi dengan pencatatan serial number.</p>
+          </div>
+          <Link className="ghost text-sm" href="/shop">
+            Lihat Semua Komponen →
+          </Link>
+        </div>
+
+        {!products?.length ? (
+          <div className="card text-sm text-muted">Produk belum bisa dimuat saat ini.</div>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {products.map((p) => (
+              <Link
+                key={p.id}
+                href={`/shop/${p.slug}`}
+                className="card group flex flex-col justify-between gap-3 p-3.5 hover:-translate-y-1 hover:border-brand/60"
+              >
+                <div className="space-y-3">
+                  <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-bg">
+                    {p.images[0] ? (
+                      <Image
+                        src={p.images[0].url}
+                        alt={p.name}
+                        width={800}
+                        height={800}
+                        quality={90}
+                        sizes="(min-width:768px) 25vw, 50vw"
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs text-muted">Tanpa foto</div>
+                    )}
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-surface/90 px-2.5 py-0.5 text-[11px] font-bold backdrop-blur">
+                      Stok {p.availableStock}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-muted">{p.brand}</p>
+                    <h3 className="mt-0.5 line-clamp-2 font-bold leading-snug">{p.name}</h3>
+                  </div>
+                </div>
+                <p className="text-base font-black text-brand">{rupiah(p.sellingPrice)}</p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* TESTIMONI */}
+      <section className="space-y-6">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-widest text-brand">Reputasi Lokal</p>
+          <h2 className="mt-1 text-2xl font-black md:text-3xl">Dipercaya Gamer Bandar Lampung</h2>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {REVIEWS.map((r) => (
+            <div key={r.name} className="card flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <p className="text-sm text-amber-400">★★★★★</p>
+                <p className="text-sm leading-relaxed text-muted">&ldquo;{r.quote}&rdquo;</p>
+              </div>
+              <div className="border-t border-line pt-3">
+                <p className="text-sm font-black">{r.name}</p>
+                <p className="text-xs text-muted">{r.tag}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* LOKASI & KONTAK */}
+      <section id="lokasi" className="grid gap-6 md:grid-cols-5">
+        <div className="card flex flex-col justify-between gap-6 md:col-span-2">
+          <div className="space-y-3">
+            <p className="text-xs font-extrabold uppercase tracking-widest text-brand">Kunjungi Langsung</p>
+            <h2 className="text-2xl font-black">Lokasi SQUID.NET</h2>
+            <p className="text-sm leading-relaxed text-muted">
+              Jl. Laksamana Malahayati No. 16, Pesawahan, Kec. Telukbetung Selatan, Kota Bandar Lampung, Lampung 35224
+            </p>
+            <div className="space-y-1.5 rounded-2xl bg-bg p-4 text-sm">
+              <p><b>Rating Google:</b> ★ 4.3 (117+ ulasan)</p>
+              <p><b>WhatsApp:</b> 0819-2996-7726</p>
+              <p><b>Layanan:</b> Warnet PC, PS3/PS4, Servis &amp; Toko</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a className="btn flex-1" href={WA} target="_blank" rel="noreferrer">
+              Chat WhatsApp
+            </a>
+            <a
+              className="ghost"
+              href="https://maps.google.com/?q=Jl.+Laksamana+Malahayati+No.16+Bandar+Lampung"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Buka Maps
+            </a>
+          </div>
+        </div>
+        <div className="overflow-hidden rounded-3xl border border-line bg-surface md:col-span-3">
+          <iframe
+            title="Peta SQUID.NET"
+            loading="lazy"
+            className="h-80 w-full md:h-full"
+            src="https://maps.google.com/maps?q=Jl.+Laksamana+Malahayati+No.16+Bandar+Lampung&output=embed"
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+===== FILE: src\app\register\page.tsx =====
+import { Suspense } from 'react';
+import { AuthForm } from '@/components/AuthForm';
+
+export default function Page() {
+  return <Suspense><AuthForm mode="register" /></Suspense>;
+}
+
+
+===== FILE: src\app\robots.ts =====
+import type { MetadataRoute } from 'next';
+const site = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+export default function robots(): MetadataRoute.Robots {
+  return { rules: { userAgent: '*', allow: ['/', '/shop', '/services'], disallow: ['/cart', '/checkout', '/orders', '/my-services', '/login', '/register', '/admin'] }, sitemap: `${site}/sitemap.xml` };
+}
+
+
+===== FILE: src\app\services\page.tsx =====
+import { ServiceCard, type Service } from '@/components/ServiceCard';
+import { getPublic } from '@/lib/api';
+
+export const revalidate = 60;
+export const metadata = { title: 'Jasa Service PC & Laptop | SQUID.NET Bandar Lampung' };
+
+export default async function Page() {
+  const services = await getPublic<Service[]>('/api/services');
+  return (
+    <>
+      <h1 className="text-3xl font-black">Jasa Service PC & Laptop</h1>
+      {!services?.length && <p className="text-muted">Layanan belum bisa dimuat.</p>}
+      <div className="grid gap-5 md:grid-cols-3">{services?.map((s) => <ServiceCard key={s._id} s={s} />)}</div>
+    </>
+  );
+}
+
+
+===== FILE: src\app\services\[slug]\page.tsx =====
+import { notFound } from 'next/navigation';
+import { BookingForm } from '@/components/BookingForm';
+import { ServiceCard, type Service } from '@/components/ServiceCard';
+import { getPublic } from '@/lib/api';
+
+type Props = { params: Promise<{ slug: string }> };
+const load = async ({ params }: Props) => getPublic<Service>(`/api/services/${encodeURIComponent((await params).slug)}`);
+
+export async function generateMetadata(props: Props) {
+  const s = await load(props);
+  return s ? { title: `${s.name} | SQUID.NET`, description: s.description } : {};
+}
+export default async function Page(props: Props) {
+  const s = await load(props);
+  if (!s) notFound();
+  return <div className="grid items-start gap-6 md:grid-cols-2"><ServiceCard s={s} /><BookingForm service={s} /></div>;
+}
+
+
+===== FILE: src\app\shop\page.tsx =====
+import Image from 'next/image';
+import Link from 'next/link';
+import { API, rupiah, type Res } from '@/lib/api';
+
+export const metadata = { title: 'Toko Komponen PC | SQUID.NET Bandar Lampung' };
+type Product = { id: string; slug: string; name: string; brand: string; sellingPrice: number; availableStock: number; images: { url: string }[] };
+const CATEGORIES = ['CPU', 'GPU', 'MOTHERBOARD', 'RAM', 'STORAGE', 'PSU', 'CASE', 'COOLER', 'MONITOR', 'PERIPHERAL', 'ACCESSORY'];
+const KEYS = ['search', 'category', 'brand', 'minPrice', 'maxPrice', 'inStockOnly', 'sortBy', 'page'];
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const q = new URLSearchParams(KEYS.flatMap((k) => (sp[k] ? [[k, sp[k]!]] : [])));
+  q.set('limit', '12');
+  const res: Res<Product[]> | null = await fetch(`${API}/api/products?${q}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  const page = Number(sp.page ?? 1);
+  const pages = (res?.meta as { totalPages?: number } | null)?.totalPages ?? 1;
+  const link = (p: number) => { const n = new URLSearchParams(q); n.set('page', String(p)); n.delete('limit'); return `/shop?${n}`; };
+
+  return (
+    <>
+      <h1 className="text-3xl font-black">Toko Komponen</h1>
+      <form className="card grid gap-3 md:grid-cols-4">
+        <input className="field" name="search" placeholder="Cari produk" defaultValue={sp.search} />
+        <select className="field" name="category" defaultValue={sp.category ?? ''}><option value="">Semua kategori</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+        <input className="field" name="brand" placeholder="Merek" defaultValue={sp.brand} />
+        <select className="field" name="sortBy" defaultValue={sp.sortBy ?? 'newest'}><option value="newest">Terbaru</option><option value="price_asc">Termurah</option><option value="price_desc">Termahal</option><option value="name_asc">Nama A-Z</option></select>
+        <input className="field" type="number" min="0" name="minPrice" placeholder="Harga min" defaultValue={sp.minPrice} />
+        <input className="field" type="number" min="0" name="maxPrice" placeholder="Harga maks" defaultValue={sp.maxPrice} />
+        <label className="flex items-center gap-2"><input type="checkbox" name="inStockOnly" value="true" defaultChecked={sp.inStockOnly === 'true'} /> Stok tersedia</label>
+        <button className="btn">Terapkan</button>
+      </form>
+      {!res?.success ? <p className="text-muted">{res?.message ?? 'Produk belum bisa dimuat.'}</p> : !res.data.length && <p className="text-muted">Tidak ada produk yang cocok.</p>}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {res?.data?.map((p) => (
+          <Link key={p.id} href={`/shop/${p.slug}`} className="card transition hover:-translate-y-1 hover:border-brand">
+            {p.images[0] && <Image src={p.images[0].url} alt={p.name} width={800} height={800} quality={90} sizes="(min-width:768px) 25vw, 50vw" className="aspect-square w-full rounded-2xl object-cover" />}
+            <p className="mt-2 text-xs text-muted">{p.brand}</p><h2 className="font-bold">{p.name}</h2>
+            <p className="font-black text-brand">{rupiah(p.sellingPrice)}</p>
+            <p className="text-xs text-muted">{p.availableStock > 0 ? `Stok ${p.availableStock}` : 'Habis'}</p>
+          </Link>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        {page > 1 && <Link className="ghost" href={link(page - 1)}>Sebelumnya</Link>}
+        <span className="text-muted">Halaman {page} / {Math.max(pages, 1)}</span>
+        {page < pages && <Link className="ghost" href={link(page + 1)}>Berikutnya</Link>}
+      </div>
+    </>
+  );
+}
+
+
+===== FILE: src\app\shop\[slug]\page.tsx =====
+import Image from 'next/image';
+import { notFound } from 'next/navigation';
+import { AddToCart } from '@/components/AddToCart';
+import { getPublic, rupiah } from '@/lib/api';
+
+type Product = { id: string; name: string; brand: string; shortCaption: string; detailedDescription: string | null; sellingPrice: number; availableStock: number; images: { url: string }[]; specs: Record<string, string | number | boolean> };
+type Props = { params: Promise<{ slug: string }> };
+const load = async ({ params }: Props) => getPublic<Product>(`/api/products/${encodeURIComponent((await params).slug)}`);
+
+export async function generateMetadata(props: Props) {
+  const p = await load(props);
+  return p ? { title: `${p.name} | SQUID.NET`, description: p.shortCaption } : {};
+}
+export default async function Page(props: Props) {
+  const p = await load(props);
+  if (!p) notFound();
+  return (
+    <div className="grid items-start gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-3 gap-3">
+        {p.images.map((img, i) => <Image key={img.url} src={img.url} alt={`${p.name} ${i + 1}`} width={800} height={800} quality={90} sizes="(min-width:768px) 50vw, 100vw" className={`aspect-square w-full rounded-2xl object-cover ${i === 0 ? 'col-span-3' : ''}`} />)}
+      </div>
+      <div className="card space-y-3">
+        <p className="text-muted">{p.brand}</p><h1 className="text-3xl font-black">{p.name}</h1>
+        <p className="text-2xl font-black text-brand">{rupiah(p.sellingPrice)}</p>
+        <p>{p.shortCaption}</p>
+        {p.detailedDescription && <p className="whitespace-pre-line text-muted">{p.detailedDescription}</p>}
+        {Object.entries(p.specs).map(([k, v]) => <p key={k} className="flex justify-between border-b border-line text-sm"><span className="text-muted">{k}</span><span>{String(v)}</span></p>)}
+        <AddToCart productId={p.id} stock={p.availableStock} />
+      </div>
+    </div>
+  );
+}
+
+
+===== FILE: src\app\sitemap.ts =====
+import type { MetadataRoute } from 'next';
+import { getPublic } from '@/lib/api';
+const site = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [services, products] = await Promise.all([getPublic<{ slug: string }[]>('/api/services'), getPublic<{ slug: string }[]>('/api/products?limit=100')]);
+  return ['', '/shop', '/services', ...(services ?? []).map((s) => `/services/${s.slug}`), ...(products ?? []).map((p) => `/shop/${p.slug}`)].map((path) => ({ url: site + path }));
+}
+
+
+===== FILE: src\components\AddToCart.tsx =====
+'use client';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useAuth } from '@/lib/auth';
+import { useCart } from '@/lib/cart';
+
+export function AddToCart({ productId, stock }: { productId: string; stock: number }) {
+  const { user, loading } = useAuth();
+  const { send } = useCart();
+  const router = useRouter();
+  const path = usePathname();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function add() {
+    if (!user) return router.push(`/login?next=${path}`);
+    setBusy(true);
+    setNote((await send('POST', '/items', { productId, quantity: 1 })) ?? 'Masuk keranjang ✓');
+    setBusy(false);
+  }
+  return (
+    <>
+      <button className="btn w-full" disabled={loading || busy || stock < 1 || (!!user && user.role !== 'CUSTOMER')} onClick={add}>{stock < 1 ? 'Stok habis' : 'Tambah ke Keranjang'}</button>
+      {note && <p role="status" className="text-sm">{note}</p>}
+    </>
+  );
+}
+
+
+===== FILE: src\components\admin\common.tsx =====
+'use client';
+import { useState } from 'react';
+import { api } from '@/lib/api';
+import { errorText } from '@/lib/auth';
+
+/** Jalankan mutasi admin, tampilkan hasil, lalu muat ulang daftar. */
+export function useAction(reload: () => Promise<void>) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function run(path: string, method: string, body?: object) {
+    setBusy(true); setNote('');
+    let ok = false;
+    try {
+      const r = await api(path, { method, ...(body && { body: body instanceof FormData ? body : JSON.stringify(body) }) });
+      ok = r.success;
+      setNote(ok ? 'Tersimpan ✓' : errorText(r));
+      if (ok) await reload();
+    } catch { setNote('Server tidak bisa dihubungi.'); }
+    setBusy(false);
+    return ok;
+  }
+  return { run, busy, note };
+}
+
+export function Upload({ field, multiple, onPick }: { field: string; multiple?: boolean; onPick: (form: FormData) => void }) {
+  const [warn, setWarn] = useState('');
+  return (
+    <label className="ghost inline-block cursor-pointer">
+      Upload gambar
+      <input hidden type="file" multiple={multiple} accept="image/jpeg,image/png,image/webp" onChange={(e) => {
+        const files = [...(e.target.files ?? [])];
+        e.target.value = '';
+        if (!files.length) return;
+        if (files.length > 4 || files.some((f) => f.size > 2 * 1024 * 1024)) return setWarn('Maks 4 file, masing-masing 2 MB.');
+        setWarn('');
+        const form = new FormData();
+        files.forEach((f) => form.append(field, f));
+        onPick(form);
+      }} />
+      {warn && <span role="alert" className="ml-2 text-red-500">{warn}</span>}
+    </label>
+  );
+}
+
+/** Ambil nilai form; angka dikonversi, isian kosong dibuang. */
+export function formValues(form: HTMLFormElement, numbers: string[]) {
+  return Object.fromEntries([...new FormData(form)].filter(([, v]) => v !== '').map(([k, v]) => [k, numbers.includes(k) ? Number(v) : v]));
+}
+
+export function Field({ label, ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return <label className="text-sm text-muted">{label}<input className="field text-ink" {...props} /></label>;
+}
+
+
+===== FILE: src\components\AuthForm.tsx =====
+'use client';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/lib/auth';
+
+function defaultTarget(role?: string) {
+  if (role === 'ADMIN') return '/admin';
+  if (role === 'TEKNISI') return '/admin/tickets';
+  if (role === 'STAFF_GUDANG') return '/admin/orders';
+  return '/';
+}
+
+export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+  const { user, submit } = useAuth();
+  const router = useRouter();
+  const raw = useSearchParams().get('next') ?? '/';
+  const next = /^\/(?![/\\])/.test(raw) ? raw : '/';
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const reg = mode === 'register';
+
+  useEffect(() => {
+    if (!done || !user) return;
+    router.replace(next !== '/' ? next : defaultTarget(user.role));
+  }, [done, user, next, router]);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    const body = Object.fromEntries([...new FormData(e.currentTarget)].filter(([, v]) => v !== ''));
+    const message = await submit(mode, body);
+    setBusy(false);
+    if (message) setError(message);
+    else setDone(true);
+  }
+
+  return (
+    <div className="mx-auto max-w-md py-6">
+      <form onSubmit={onSubmit} className="card space-y-4 p-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-brand">Akun SQUID.NET</p>
+          <h1 className="mt-1 text-2xl font-black">{reg ? 'Daftar Akun Baru' : 'Masuk ke Akun'}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {reg ? 'Buat akun untuk booking servis dan belanja komponen.' : 'Masuk sebagai pelanggan, teknisi, staf gudang, atau admin.'}
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {reg && <input className="field" name="name" placeholder="Nama lengkap" required minLength={2} />}
+          <input className="field" name="email" type="email" placeholder="Email" required />
+          <input className="field" name="password" type="password" placeholder={reg ? 'Password (min. 8, huruf & angka)' : 'Password'} required />
+          {reg && <input className="field" name="phoneNumber" placeholder="No. HP 08… (opsional)" />}
+        </div>
+
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-500">
+            {error}
+          </p>
+        )}
+
+        <button className="btn w-full" disabled={busy}>
+          {busy ? 'Memproses…' : reg ? 'Daftar Sekarang' : 'Masuk'}
+        </button>
+
+        <Link
+          className="block text-center text-sm font-semibold text-brand hover:underline"
+          href={`${reg ? '/login' : '/register'}?next=${encodeURIComponent(next)}`}
+        >
+          {reg ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}
+        </Link>
+      </form>
+    </div>
+  );
+}
+
+===== FILE: src\components\BookingForm.tsx =====
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { api } from '@/lib/api';
+import { errorText, useAuth } from '@/lib/auth';
+import type { Service } from './ServiceCard';
+
+export function BookingForm({ service }: { service: Service }) {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (loading) return <p className="card">Memuat…</p>;
+  if (!user) return <div className="card space-y-3"><p>Masuk dulu untuk booking servis.</p><Link className="btn" href={`/login?next=/services/${service.slug}`}>Masuk untuk Booking</Link></div>;
+  if (user.role !== 'CUSTOMER') return <p className="card">Booking hanya untuk akun pelanggan.</p>;
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const get = (k: string) => String(f.get(k) ?? '').trim();
+    setBusy(true);
+    try {
+      const r = await api<{ id: string }>('/api/service-tickets', { method: 'POST', body: JSON.stringify({
+        serviceId: service._id,
+        customerDetails: { fullName: get('fullName'), phoneNumber: get('phoneNumber') },
+        device: { type: get('type'), brand: get('brand'), model: get('model'), ...(get('serialNumber') && { serialNumber: get('serialNumber') }) },
+        complaint: get('complaint'),
+      }) });
+      if (r.success) return router.push(`/my-services/${r.data.id}`);
+      setError(errorText(r));
+    } catch { setError('Server tidak bisa dihubungi.'); }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={onSubmit} className="card space-y-3">
+      <h2 className="text-xl font-black">Form Booking</h2>
+      <input className="field" name="fullName" defaultValue={user.name} required placeholder="Nama lengkap" />
+      <input className="field" name="phoneNumber" defaultValue={user.phoneNumber ?? ''} required placeholder="No. HP 08…" />
+      <select className="field" name="type">{service.deviceTypes.map((t) => <option key={t}>{t}</option>)}</select>
+      <input className="field" name="brand" required placeholder="Merek" />
+      <input className="field" name="model" required placeholder="Model / tipe" />
+      <input className="field" name="serialNumber" placeholder="Serial number (opsional)" />
+      <textarea className="field" name="complaint" required minLength={10} rows={4} placeholder="Keluhan (min. 10 karakter)" />
+      {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+      <button className="btn w-full" disabled={busy}>{busy ? 'Mengirim…' : 'Buat Tiket Servis'}</button>
+    </form>
+  );
+}
+
+
+===== FILE: src\components\Navbar.tsx =====
+'use client';
+import Link from 'next/link';
+import { useState } from 'react';
+import { useCart } from '@/lib/cart';
+import { useAuth } from '@/lib/auth';
+import { useTheme } from 'next-themes';
+
+function adminHome(role?: string) {
+  if (role === 'ADMIN') return '/admin';
+  if (role === 'TEKNISI') return '/admin/tickets';
+  return '/admin/orders';
+}
+
+export function Navbar() {
+  const { user, logout } = useAuth();
+  const { count } = useCart();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [open, setOpen] = useState(false);
+  const isStaff = Boolean(user && user.role !== 'CUSTOMER');
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/85 backdrop-blur-md">
+      <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 text-sm font-semibold">
+        <Link href="/" className="flex items-center gap-2 text-lg font-black tracking-tight">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand text-xs font-black text-surface">
+            SQ
+          </span>
+          <span>
+            SQUID<span className="text-brand">.NET</span>
+          </span>
+        </Link>
+
+        <div className="ml-auto flex flex-wrap items-center gap-5 text-muted">
+          <Link href="/#warnet" className="transition hover:text-brand">Warnet & PS</Link>
+          <Link href="/services" className="transition hover:text-brand">Jasa Service</Link>
+          <Link href="/shop" className="transition hover:text-brand">Toko Komponen</Link>
+          <Link href="/#lokasi" className="transition hover:text-brand">Lokasi</Link>
+          <Link
+            href="/cart"
+            className="relative flex items-center gap-1.5 rounded-xl border border-line bg-bg px-3 py-1.5 text-ink transition hover:border-brand"
+            aria-label="Keranjang belanja"
+          >
+            <span>🛒</span>
+            {count > 0 && (
+              <span className="rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-black leading-none text-surface">
+                {count}
+              </span>
+            )}
+          </Link>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Ganti tema"
+          className="rounded-xl border border-line bg-bg px-3 py-1.5 transition hover:border-brand"
+          onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+        >
+          <span className="dark:hidden">🌙</span>
+          <span className="hidden dark:inline">☀️</span>
+        </button>
+
+        {isStaff && (
+          <Link href={adminHome(user?.role)} className="btn py-1.5 text-xs">
+            Panel Admin
+          </Link>
+        )}
+
+        {user ? (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className="flex items-center gap-2 rounded-xl border border-line bg-bg px-3 py-1.5 text-ink transition hover:border-brand"
+            >
+              <span className="max-w-28 truncate">{user.name}</span>
+              <span className="text-[10px] text-muted">▼</span>
+            </button>
+
+            {open && (
+              <div className="card absolute right-0 mt-2 flex w-52 flex-col gap-2 p-3 text-sm shadow-xl">
+                <p className="border-b border-line pb-2 text-xs text-muted">
+                  Role: <b className="text-ink">{user.role}</b>
+                </p>
+                {isStaff && (
+                  <Link
+                    href={adminHome(user.role)}
+                    onClick={() => setOpen(false)}
+                    className="rounded-lg px-2 py-1.5 font-bold text-brand hover:bg-bg"
+                  >
+                    Masuk Panel Kerja
+                  </Link>
+                )}
+                <Link
+                  href="/my-services"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg px-2 py-1.5 hover:bg-bg"
+                >
+                  Tiket Servis Saya
+                </Link>
+                <Link
+                  href="/orders"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg px-2 py-1.5 hover:bg-bg"
+                >
+                  Pesanan Saya
+                </Link>
+                <button
+                  type="button"
+                  className="mt-1 rounded-lg px-2 py-1.5 text-left font-bold text-red-500 hover:bg-red-500/10"
+                  onClick={() => {
+                    setOpen(false);
+                    logout();
+                  }}
+                >
+                  Logout
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Hapus baris Link di bawah ini jika ingin menyembunyikan tombol Masuk dari pengunjung publik */
+          <Link href="/login" className="btn py-1.5">
+            Masuk
+          </Link>
+        )}
+      </nav>
+    </header>
+  );
+}
+
+===== FILE: src\components\ServiceCard.tsx =====
+import Link from 'next/link';
+import Image from 'next/image';
+import { rupiah } from '@/lib/api';
+
+export type Service = { _id: string; name: string; slug: string; description: string; basePrice: number; diagnosisFee: number; estimatedDays: number; deviceTypes: ('PC' | 'LAPTOP')[]; image?: { url: string } };
+
+export function ServiceCard({ s }: { s: Service }) {
+  return (
+    <article className="card flex flex-col gap-3 transition hover:-translate-y-1 hover:border-brand">
+      {s.image ? <Image src={s.image.url} alt={s.name} width={800} height={500} quality={90} sizes="(min-width:768px) 25vw, 100vw" className="aspect-video w-full rounded-2xl object-cover" />
+        : <div className="grid aspect-video place-items-center rounded-2xl bg-gradient-to-br from-blue-600/20 to-cyan-500/20 text-4xl">🛠️</div>}
+      <h3 className="text-lg font-extrabold">{s.name}</h3>
+      <p className="flex-1 text-sm text-muted">{s.description}</p>
+      <div><p className="text-xl font-black text-brand">Mulai {rupiah(s.basePrice)}</p><p className="text-xs text-muted">Diagnosa {rupiah(s.diagnosisFee)} · ±{s.estimatedDays} hari</p></div>
+      <Link className="btn text-center" href={`/services/${s.slug}`}>Booking Service</Link>
+    </article>
+  );
+}
+
+
+===== FILE: src\components\Shop.tsx =====
+'use client';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRef, useState } from 'react';
+import { api, rupiah } from '@/lib/api';
+import { errorText, useAuth } from '@/lib/auth';
+import { useCart } from '@/lib/cart';
+import { useMine } from './Tickets';
+
+export function CartView() {
+  const { user, loading } = useAuth();
+  const { cart, send } = useCart();
+  const [error, setError] = useState('');
+  if (loading) return <p>Memuat…</p>;
+  if (!user) return <p className="card">Silakan <Link className="text-brand" href="/login?next=/cart">masuk</Link> untuk melihat keranjang.</p>;
+  if (!cart) return <p>Memuat keranjang…</p>;
+  const run = async (...args: Parameters<typeof send>) => setError((await send(...args)) ?? '');
+  return (
+    <div className="mx-auto max-w-3xl space-y-3">
+      <h1 className="text-3xl font-black">Keranjang</h1>
+      {!cart.items.length && <p className="card">Keranjang kosong. <Link className="text-brand" href="/shop">Belanja</Link></p>}
+      {cart.items.map((i) => (
+        <div key={i.productId} className="card flex flex-wrap items-center gap-3">
+          {i.image && <Image src={i.image} alt={i.name} width={160} height={160} quality={90} className="size-20 rounded-2xl object-cover" />}
+          <div className="flex-1"><b>{i.name}</b><p className="text-brand">{rupiah(i.sellingPrice)}</p>{!i.isAvailable && <p className="text-sm text-red-500">Stok tersisa {i.availableStock}</p>}</div>
+          <button className="ghost" disabled={i.quantity <= 1} onClick={() => run('PATCH', `/items/${i.productId}`, { quantity: i.quantity - 1 })}>−</button>
+          <b>{i.quantity}</b>
+          <button className="ghost" onClick={() => run('PATCH', `/items/${i.productId}`, { quantity: i.quantity + 1 })}>+</button>
+          <button className="ghost text-red-500" onClick={() => run('DELETE', `/items/${i.productId}`)}>Hapus</button>
+        </div>
+      ))}
+      {error && <p role="alert" className="text-red-500">{error}</p>}
+      {cart.items.length > 0 && <div className="card flex flex-wrap justify-between gap-3">
+        <b className="text-xl">Subtotal {rupiah(cart.subtotal)}</b>
+        <button className="ghost" onClick={() => run('DELETE')}>Kosongkan</button>
+        {cart.items.every((i) => i.isAvailable) && <Link className="btn" href="/checkout">Checkout</Link>}
+      </div>}
+    </div>
+  );
+}
+
+export function CheckoutForm() {
+  const { user, loading } = useAuth();
+  const { cart } = useCart();
+  const [method, setMethod] = useState('PICKUP');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const attempt = useRef({ body: '', key: '' });
+  if (loading) return <p>Memuat…</p>;
+  if (!user) return <p className="card">Silakan <Link className="text-brand" href="/login?next=/checkout">masuk</Link> untuk checkout.</p>;
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const customerDetails = Object.fromEntries(['fullName', 'phoneNumber', 'email', 'address', 'notes'].map((k) => [k, String(f.get(k) ?? '').trim()]).filter(([, v]) => v));
+    const body = JSON.stringify({ shippingMethod: method, customerDetails });
+    // Key sama untuk retry isi yang sama, baru bila isi berubah.
+    if (attempt.current.body !== body) attempt.current = { body, key: crypto.randomUUID() };
+    setBusy(true); setError('');
+    try {
+      const r = await api<{ midtransRedirectUrl: string }>('/api/checkout', { method: 'POST', body, headers: { 'Idempotency-Key': attempt.current.key } });
+      if (r.success) return location.assign(r.data.midtransRedirectUrl);
+      setError(errorText(r));
+    } catch { setError('Koneksi terputus. Tekan Bayar lagi.'); }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={onSubmit} className="card mx-auto max-w-xl space-y-3">
+      <h1 className="text-2xl font-black">Checkout</h1>
+      <select className="field" value={method} onChange={(e) => setMethod(e.target.value)}><option value="PICKUP">Ambil di toko</option><option value="MANUAL_SHIPPING">Dikirim</option></select>
+      <input className="field" name="fullName" required defaultValue={user.name} placeholder="Nama lengkap" />
+      <input className="field" name="phoneNumber" required defaultValue={user.phoneNumber ?? ''} placeholder="No. HP 08…" />
+      <input className="field" name="email" type="email" placeholder="Email (opsional)" />
+      {method === 'MANUAL_SHIPPING' && <textarea className="field" name="address" required minLength={10} placeholder="Alamat lengkap" />}
+      <textarea className="field" name="notes" placeholder="Catatan (opsional)" />
+      <p className="font-black">Subtotal {rupiah(cart?.subtotal ?? 0)}</p>
+      {method === 'MANUAL_SHIPPING' && <p className="text-sm text-muted">Ongkir flat ditambahkan di halaman pembayaran.</p>}
+      {error && <p role="alert" className="text-red-500">{error}</p>}
+      <button className="btn w-full" disabled={busy || !cart?.items.length}>{busy ? 'Memproses…' : 'Bayar'}</button>
+    </form>
+  );
+}
+
+type Order = { id: string; orderNumber: string; status: string; totalAmount: number; shippingCost: number; courierName: string | null; trackingNumber: string | null; midtransRedirectUrl: string | null; items: { productId: string; productName: string; quantity: number; sellingPrice: number; serialNumbers: string[] }[] };
+const STATUS: Record<string, string> = { PENDING_PAYMENT: 'Menunggu Pembayaran', PAID: 'Dibayar', PACKING: 'Dikemas', SHIPPED: 'Dikirim', READY_FOR_PICKUP: 'Siap Diambil', COMPLETED: 'Selesai', EXPIRED: 'Kedaluwarsa', CANCELLED: 'Dibatalkan' };
+
+export function OrderList() {
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const { data, error } = useMine<Order[]>(`/api/orders/me?page=${page}&limit=10${status && `&status=${status}`}`);
+  return (
+    <div className="space-y-3">
+      <h1 className="text-3xl font-black">Pesanan Saya</h1>
+      <select className="field max-w-xs" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">Semua status</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      {!data ? <p>{error || 'Memuat…'}</p> : !data.length && <p className="card">Belum ada pesanan.</p>}
+      {data?.map((o) => <Link key={o.id} href={`/orders/${o.id}`} className="card flex justify-between gap-3 hover:border-brand"><span><b>{o.orderNumber}</b><br />{rupiah(o.totalAmount)}</span><span className="font-bold text-brand">{STATUS[o.status]}</span></Link>)}
+      <div className="flex gap-2">
+        <button className="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>Sebelumnya</button>
+        <button className="ghost" disabled={(data?.length ?? 0) < 10} onClick={() => setPage(page + 1)}>Berikutnya</button>
+      </div>
+    </div>
+  );
+}
+
+export function OrderDetail({ id }: { id: string }) {
+  const { data: o, error, setError, load } = useMine<Order>(`/api/orders/${id}`);
+  const [busy, setBusy] = useState(false);
+  if (!o) return <p>{error || 'Memuat…'}</p>;
+  async function cancel() {
+    if (!confirm('Batalkan pesanan ini?')) return;
+    setBusy(true);
+    try {
+      const r = await api(`/api/orders/${id}/cancel`, { method: 'POST', body: '{}' });
+      setError(r.success ? '' : errorText(r));
+      await load();
+    } catch { setError('Server tidak bisa dihubungi.'); }
+    setBusy(false);
+  }
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <h1 className="text-2xl font-black">{o.orderNumber} · {STATUS[o.status]}</h1>
+      <div className="card space-y-2">
+        {o.items.map((i) => <div key={i.productId}><p className="flex justify-between gap-3"><span>{i.productName} × {i.quantity}</span><span>{rupiah(i.sellingPrice * i.quantity)}</span></p>{i.serialNumbers.length > 0 && <p className="text-xs text-muted">S/N: {i.serialNumbers.join(', ')}</p>}</div>)}
+        <p className="flex justify-between"><span>Ongkir</span><span>{rupiah(o.shippingCost)}</span></p>
+        <p className="flex justify-between border-t border-line pt-2 text-lg font-black"><span>Total</span><span>{rupiah(o.totalAmount)}</span></p>
+      </div>
+      {o.trackingNumber && <p className="card">{o.courierName} · Resi <b>{o.trackingNumber}</b></p>}
+      {error && <p role="alert" className="text-red-500">{error}</p>}
+      <div className="flex flex-wrap gap-3">
+        {o.status === 'PENDING_PAYMENT' && <>
+          {o.midtransRedirectUrl && <a className="btn" href={o.midtransRedirectUrl}>Bayar Sekarang</a>}
+          <button className="ghost text-red-500" disabled={busy} onClick={cancel}>Batalkan</button>
+        </>}
+        <button className="ghost" onClick={() => void load()}>Muat ulang status</button>
+      </div>
+    </div>
+  );
+}
+
+
+===== FILE: src\components\Tickets.tsx =====
+'use client';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { api, rupiah } from '@/lib/api';
+import { errorText, useAuth } from '@/lib/auth';
+
+type Ticket = { id: string; ticketNumber: string; status: string; serviceName: string; complaint: string; device: { brand: string; model: string }; diagnosis: string | null; diagnosisFee: number; laborCost: number; parts: { productId: string; productName: string; quantity: number; sellingPrice: number }[]; quoteTotal: number | null; quoteDecision: string | null; amountDue: number; paidAt: string | null };
+const STEPS = [['BOOKED', 'Booking'], ['RECEIVED', 'Diterima'], ['DIAGNOSING', 'Diagnosa'], ['WAITING_APPROVAL', 'Quote'], ['IN_PROGRESS', 'Dikerjakan'], ['READY_FOR_PICKUP', 'Siap Diambil'], ['COMPLETED', 'Selesai']] as const;
+const label = (s: string) => STEPS.find(([k]) => k === s)?.[1] ?? 'Dibatalkan';
+
+/** Ambil data setelah sesi siap; arahkan ke login bila belum masuk. */
+export function useMine<T>(path: string) {
+  const { user, loading } = useAuth();
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => {
+    try {
+      const r = await api<T>(path);
+      if (r.success) setData(r.data); else setError(errorText(r));
+    } catch { setError('Server tidak bisa dihubungi.'); }
+  }, [path]);
+  useEffect(() => {
+    if (loading) return;
+    if (!user) location.replace(`/login?next=${location.pathname}`);
+    else void load();
+  }, [user, loading, load]);
+  return { data, error, setError, load };
+}
+
+export function TicketList() {
+  const [page, setPage] = useState(1);
+  const { data, error } = useMine<Ticket[]>(`/api/service-tickets/me?page=${page}&limit=10`);
+  if (!data) return <p>{error || 'Memuat…'}</p>;
+  return (
+    <div className="space-y-3">
+      <h1 className="text-3xl font-black">Tiket Servis Saya</h1>
+      {!data.length && <p className="card">Belum ada tiket. <Link className="text-brand" href="/services">Booking servis</Link></p>}
+      {data.map((t) => (
+        <Link key={t.id} href={`/my-services/${t.id}`} className="card flex flex-wrap justify-between gap-2 hover:border-brand">
+          <span><b>{t.ticketNumber}</b><br /><span className="text-sm text-muted">{t.serviceName} · {t.device.brand} {t.device.model}</span></span>
+          <span className="font-bold text-brand">{label(t.status)}</span>
+        </Link>
+      ))}
+      <div className="flex gap-2">
+        <button className="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>Sebelumnya</button>
+        <button className="ghost" disabled={data.length < 10} onClick={() => setPage(page + 1)}>Berikutnya</button>
+      </div>
+    </div>
+  );
+}
+
+export function TicketDetail({ id }: { id: string }) {
+  const { data: t, error, setError, load } = useMine<Ticket>(`/api/service-tickets/${id}`);
+  const [busy, setBusy] = useState(false);
+  if (!t) return <p>{error || 'Memuat…'}</p>;
+
+  async function act(action: 'approve' | 'reject' | 'cancel' | 'pay', confirmText?: string) {
+    if (confirmText && !confirm(confirmText)) return;
+    setBusy(true); setError('');
+    try {
+      const r = await api<{ redirectUrl: string }>(`/api/service-tickets/${id}/${action}`, { method: 'POST', body: action === 'pay' ? undefined : JSON.stringify(action === 'approve' ? { expectedTotal: t!.quoteTotal } : {}) });
+      if (!r.success) setError(errorText(r));
+      else if (action === 'pay') return location.assign(r.data.redirectUrl);
+      await load();
+    } catch { setError('Server tidak bisa dihubungi.'); }
+    setBusy(false);
+  }
+  const at = STEPS.findIndex(([k]) => k === t.status);
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <h1 className="text-2xl font-black">{t.ticketNumber} · {label(t.status)}</h1>
+      <ol className="card grid grid-cols-2 gap-2 text-sm md:grid-cols-7">
+        {STEPS.map(([k, name], i) => <li key={k} className={`border-t-4 pt-2 ${i <= at ? 'border-brand font-bold' : 'border-line text-muted'}`}>{name}</li>)}
+      </ol>
+      <div className="card"><b>{t.serviceName}</b><p className="text-muted">{t.device.brand} {t.device.model}: {t.complaint}</p></div>
+      {t.diagnosis && (
+        <div className="card space-y-2">
+          <b>Quote Teknisi</b><p className="text-muted">{t.diagnosis}</p>
+          {t.quoteDecision !== 'REJECTED' && <>
+            <p className="flex justify-between"><span>Biaya jasa</span><span>{rupiah(t.laborCost)}</span></p>
+            {t.parts.map((p) => <p key={p.productId} className="flex justify-between"><span>{p.productName} × {p.quantity}</span><span>{rupiah(p.sellingPrice * p.quantity)}</span></p>)}
+          </>}
+          <p className="flex justify-between border-t border-line pt-2 text-lg font-black"><span>{t.quoteDecision === 'REJECTED' ? 'Biaya diagnosa' : 'Total'}</span><span>{rupiah(t.quoteDecision === 'REJECTED' ? t.amountDue : t.quoteTotal ?? 0)}</span></p>
+        </div>
+      )}
+      {error && <p role="alert" className="text-red-500">{error}</p>}
+      <div className="flex flex-wrap gap-3">
+        {t.status === 'WAITING_APPROVAL' && <>
+          <button className="btn" disabled={busy} onClick={() => act('approve', `Setujui quote ${rupiah(t.quoteTotal ?? 0)}?`)}>Setujui Quote</button>
+          <button className="ghost" disabled={busy} onClick={() => act('reject', `Tolak quote? Biaya diagnosa ${rupiah(t.diagnosisFee)} tetap ditagih.`)}>Tolak Quote</button>
+        </>}
+        {t.status === 'READY_FOR_PICKUP' && !t.paidAt && t.amountDue > 0 && <button className="btn" disabled={busy} onClick={() => act('pay')}>Bayar Sekarang {rupiah(t.amountDue)}</button>}
+        {t.status === 'BOOKED' && <button className="ghost text-red-500" disabled={busy} onClick={() => act('cancel', 'Batalkan tiket ini?')}>Batalkan</button>}
+        <button className="ghost" onClick={() => void load()}>Muat ulang status</button>
+        {t.paidAt && <p className="font-bold text-emerald-500">✓ Lunas</p>}
+      </div>
+    </div>
+  );
+}
+
+
+===== FILE: src\components\Warnet.tsx =====
+'use client';
+import { useState } from 'react';
+import { zones, WA } from '@/data/warnet';
+import { rupiah } from '@/lib/api';
+
+export function Warnet() {
+  const [active, setActive] = useState(0);
+  const [game, setGame] = useState('');
+  const zone = zones[active]!;
+  return (
+    <section id="warnet" className="space-y-4">
+      <h2 className="text-2xl font-black">Warnet & Console</h2>
+      <div className="flex gap-2">
+        {zones.map((z, i) => (
+          <button key={z.id} onClick={() => setActive(i)} className={i === active ? 'btn' : 'rounded-xl border border-line px-4'}>{z.label}</button>
+        ))}
+      </div>
+      <p className="text-muted">{zone.desc}</p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {zone.prices.map(([name, price]) => (
+          <div key={name} className="card"><p className="text-sm text-muted">{name}</p><p className="text-xl font-black text-brand">{rupiah(price)}</p></div>
+        ))}
+      </div>
+      <div className="card flex flex-wrap gap-2">
+        <input value={game} onChange={(e) => setGame(e.target.value)} placeholder="Request game apa?" className="flex-1 rounded-xl border border-line bg-bg px-3 py-2" />
+        <a className="btn" target="_blank" rel="noreferrer" href={`${WA}?text=${encodeURIComponent(`Halo SQUID.NET, saya request game: ${game}`)}`}>Kirim via WhatsApp</a>
+      </div>
+    </section>
+  );
+}
+
+
+===== FILE: src\data\warnet.ts =====
+// Edit tarif di sini.
+export const zones = [
+  { id: 'regular', label: 'PC Regular', desc: 'Nyaman untuk main lama, ramah kantong pelajar.', prices: [['Per Jam', 6000], ['Paket 3 Jam', 15000], ['Paket 5 Jam', 24000], ['Paket Malam', 22000]] },
+  { id: 'vip', label: 'PC VIP', desc: 'Layar besar, performa lebih mulus, suasana fokus.', prices: [['Per Jam', 10000], ['Paket 3 Jam', 27000], ['Paket 5 Jam', 42000], ['Paket Malam', 35000]] },
+  { id: 'console', label: 'PS3 & PS4', desc: 'Mabar santai: bola, racing, fighting.', prices: [['PS3 / Jam', 8000], ['PS4 / Jam', 12000], ['Paket 3 Jam PS4', 32000]] },
+] as const;
+export const WA = `https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '6281929967726'}`;
+
+
+===== FILE: src\lib\api.ts =====
+export const API = process.env.NEXT_PUBLIC_API_URL ?? 'https://squid-net-be.onrender.com';
+export interface Res<T> { success: boolean; message: string; data: T; meta: { errors?: { field: string; message: string }[] } | null; errorCode: string | null }
+
+let token: string | null = null;
+let refreshing: Promise<boolean> | null = null;
+// Antar tab juga bergantian, agar rotasi token tidak dianggap dipakai ulang.
+const locked = <T,>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? (navigator.locks.request('sqn-refresh', fn) as Promise<T>) : fn());
+export const setToken = (t: string | null) => { token = t; };
+
+/** Satu refresh untuk semua request yang menunggu (rotasi token di BE). */
+export function refresh() {
+  refreshing ??= locked(() => fetch(`${API}/api/auth/refresh`, { method: 'POST', credentials: 'include' }))
+    .then(async (r) => { token = r.ok ? (await r.json()).data.accessToken : null; return r.ok; })
+    .catch(() => false)
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}, retry = true): Promise<Res<T>> {
+  const res = await fetch(API + path, {
+    ...init,
+    credentials: 'include',
+    headers: { ...(!(init.body instanceof FormData) && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }), ...init.headers },
+  });
+  if (res.status === 401 && retry && !path.startsWith('/api/auth/') && (await refresh())) return api<T>(path, init, false);
+  return res.json();
+}
+
+/** Untuk Server Component: data publik, null bila BE belum bangun. */
+export async function getPublic<T>(path: string): Promise<T | null> {
+  try {
+    const res = await fetch(API + path, { next: { revalidate: 60 }, signal: AbortSignal.timeout(8000) });
+    return res.ok ? ((await res.json()) as Res<T>).data : null;
+  } catch { return null; }
+}
+export const rupiah = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+
+
+===== FILE: src\lib\auth.tsx =====
+'use client';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { api, refresh, setToken } from './api';
+
+export type User = { id: string; name: string; phoneNumber: string | null; role: string };
+type Ctx = { user: User | null; loading: boolean; submit: (path: 'login' | 'register', body: object) => Promise<string | null>; logout: () => Promise<void> };
+const AuthContext = createContext<Ctx | null>(null);
+export const useAuth = () => useContext(AuthContext)!;
+
+export const errorText = (r: { message: string; meta: { errors?: { field: string; message: string }[] } | null }) =>
+  r.meta?.errors?.map((e) => `${e.field}: ${e.message}`).join(' · ') || r.message;
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    refresh().then(async (ok) => {
+      if (ok) setUser((await api<User>('/api/auth/me')).data);
+    }).finally(() => setLoading(false));
+  }, []);
+
+  const submit: Ctx['submit'] = async (path, body) => {
+    try {
+      const r = await api<{ user: User; accessToken: string }>(`/api/auth/${path}`, { method: 'POST', body: JSON.stringify(body) });
+      if (!r.success) return errorText(r);
+      setToken(r.data.accessToken);
+      setUser(r.data.user);
+      return null;
+    } catch { return 'Server tidak bisa dihubungi. Coba lagi.'; }
+  };
+  const logout = async () => {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    setToken(null);
+    location.assign('/');
+  };
+  return <AuthContext.Provider value={{ user, loading, submit, logout }}>{children}</AuthContext.Provider>;
+}
+
+
+===== FILE: src\lib\cart.tsx =====
+'use client';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { api } from './api';
+import { errorText, useAuth } from './auth';
+
+export type Cart = { subtotal: number; items: { productId: string; name: string; image: string | null; sellingPrice: number; quantity: number; availableStock: number; isAvailable: boolean }[] };
+type Ctx = { cart: Cart | null; count: number; send: (method: string, path?: string, body?: object) => Promise<string | null> };
+const CartContext = createContext<Ctx | null>(null);
+export const useCart = () => useContext(CartContext)!;
+
+export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const [cart, setCart] = useState<Cart | null>(null);
+
+  const send: Ctx['send'] = useCallback(async (method, path = '', body) => {
+    try {
+      const r = await api<Cart>(`/api/cart${path}`, { method, ...(body && { body: JSON.stringify(body) }) });
+      if (!r.success) return errorText(r);
+      setCart(r.data);
+      return null;
+    } catch { return 'Server tidak bisa dihubungi.'; }
+  }, []);
+  useEffect(() => { if (user?.role === 'CUSTOMER') void send('GET'); }, [user, send]);
+
+  const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
+  return <CartContext.Provider value={{ cart, count, send }}>{children}</CartContext.Provider>;
+}

@@ -37,7 +37,7 @@ export function BannerSlider({ banners }: { banners: BannerItem[] }) {
             Warnet Gaming, Rental PS &amp; Jasa Service PC Terpercaya di Telukbetung.
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-blue-100 sm:text-base">
-            Mabar nyaman di PC Regular/VIP dan PS3/PS4, servis laptop &amp; rakit PC dengan pantauan tiket online, hingga belanja komponen komputer bergaransi.
+            Mabar nyaman di PC Regular/VIP/AC dan PS3/PS4, servis laptop &amp; rakit PC dengan pantauan tiket online, hingga belanja komponen komputer bergaransi.
           </p>
           <div className="flex flex-wrap gap-3 pt-2 text-sm font-bold">
             <a

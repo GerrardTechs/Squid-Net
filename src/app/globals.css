@@ -1,172 +1,115 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  --bg: #f4f6fb;
-  --surface: #ffffff;
-  --surface-2: #edf2fa;
-  --line: #e2e8f0;
-  --ink: #0f172a;
-  --muted: #526077;
-  --brand: #2f6bff;
-  --brand-soft: rgba(47, 107, 255, 0.12);
-  --accent: #0891b2;
-}
-
-.dark {
-  --bg: #0b0f19;
-  --surface: #121826;
-  --surface-2: #192235;
-  --line: #23304a;
-  --ink: #eef4ff;
-  --muted: #94a3b8;
-  --brand: #00f0ff;
-  --brand-soft: rgba(0, 240, 255, 0.12);
-  --accent: #3b82f6;
-}
-
-@theme inline {
+@theme {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
-  --color-line: var(--line);
-  --color-ink: var(--ink);
+  --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-line: var(--line);
   --color-brand: var(--brand);
-  --color-accent: var(--accent);
-  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --color-brand-2: var(--brand-2);
+  --font-display: 'Orbitron', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* =========================================================
+   PUBLIC THEME — TACTICAL SCI-FI (CYAN / ELECTRIC BLUE)
+   ========================================================= */
+:root {
+  --bg: #050a14;
+  --surface: #0b1322;
+  --surface-2: #111d33;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --line: rgba(0, 229, 255, 0.16);
+  --brand: #00e5ff;
+  --brand-2: #3b82f6;
 }
 
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
+/* Light mode optional override */
+:root:not(.dark) {
+  --bg: #050a14;
+  --surface: #0b1322;
+  --surface-2: #111d33;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --line: rgba(0, 229, 255, 0.16);
+  --brand: #00e5ff;
+  --brand-2: #3b82f6;
 }
 
-@keyframes slideRight {
-  from { opacity: 0; transform: translateX(-18px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes floatSlow {
-  0%, 100% { transform: translateY(0px) translateX(0px); }
-  50% { transform: translateY(-10px) translateX(6px); }
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+/* =========================================================
+   ADMIN THEME — DARK PURPLE COMMAND DASHBOARD
+   ========================================================= */
+.admin-theme {
+  --bg: #0b0816;
+  --surface: #130f24;
+  --surface-2: #1c1633;
+  --text: #f8fafc;
+  --muted: #9ca3af;
+  --line: rgba(139, 92, 246, 0.22);
+  --brand: #8b5cf6;
+  --brand-2: #00e5ff;
 }
 
 html {
   scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
 }
 
 body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  background-color: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 35%, transparent);
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--brand) 60%, transparent);
+.font-display {
+  font-family: var(--font-display);
 }
 
-/* Fluid utility animations */
-.animate-fade {
-  animation: fadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.animate-slide-up {
-  animation: slideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.animate-slide-right {
-  animation: slideRight 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.animate-scale {
-  animation: scaleIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.animate-float {
-  animation: floatSlow 7s ease-in-out infinite;
+/* Tactical Grid Pattern Overlay */
+.bg-tactical-grid {
+  background-image:
+    linear-gradient(to right, rgba(0, 229, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 229, 255, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--surface-2) 25%,
-    color-mix(in srgb, var(--line) 60%, var(--surface-2)) 50%,
-    var(--surface-2) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite linear;
-  border-radius: 0.9rem;
+.admin-theme .bg-tactical-grid {
+  background-image:
+    linear-gradient(to right, rgba(139, 92, 246, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.07) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
-/* Core Components */
+/* Chamfered tactical clip-path */
+.clip-tactical {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.clip-card-tr {
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+}
+
+@layer components {
+/* Core Reusable UI Primitives (kompatibel dengan seluruh halaman lama) */
 .card {
-  background: var(--surface);
+  background-color: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--line);
-  border-radius: 1.35rem;
+  border-radius: 1.125rem;
   padding: 1.25rem;
-  box-shadow: 0 10px 30px rgb(15 23 42 / 0.045);
-  transition: border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.dark .card {
-  box-shadow: 0 14px 36px rgb(0 0 0 / 0.35);
-}
-
-.card-hover:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
-  box-shadow: 0 18px 40px rgb(47 107 255 / 0.1);
-}
-
-.dark .card-hover:hover {
-  box-shadow: 0 18px 40px rgb(0 240 255 / 0.08);
-}
-
-.field {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 0.85rem;
-  background: var(--bg);
-  color: var(--ink);
-  padding: 0.68rem 0.95rem;
-  font-size: 0.925rem;
-  outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-}
-
-.field:focus {
-  border-color: var(--brand);
-  background: var(--surface);
-  box-shadow: 0 0 0 3px var(--brand-soft);
+.card:hover {
+  border-color: color-mix(in srgb, var(--brand) 42%, transparent);
 }
 
 .btn {
@@ -174,34 +117,28 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 0.85rem;
-  padding: 0.65rem 1.2rem;
-  font-weight: 700;
-  font-size: 0.9rem;
-  background: var(--brand);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  color: #040812;
+  font-weight: 800;
+  font-size: 0.875rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: 0.75rem;
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.18s ease,
-              box-shadow 0.25s ease;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--brand) 28%, transparent);
 }
 
-.dark .btn {
-  color: #09101d;
+.admin-theme .btn {
+  color: #ffffff;
 }
 
 .btn:hover:not(:disabled) {
-  opacity: 0.94;
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px var(--brand-soft);
-}
-
-.btn:active:not(:disabled) {
-  transform: scale(0.97);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--brand) 45%, transparent);
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -209,25 +146,21 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  color: var(--text);
   border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 0.85rem;
-  padding: 0.6rem 1.05rem;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.875rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 0.75rem;
   cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.18s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .ghost:hover:not(:disabled) {
   border-color: var(--brand);
-  background: var(--surface-2);
-}
-
-.ghost:active:not(:disabled) {
-  transform: scale(0.97);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 .ghost:disabled {
@@ -235,21 +168,48 @@ body {
   cursor: not-allowed;
 }
 
+.field {
+  width: 100%;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.field:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  border-radius: 999px;
-  padding: 0.22rem 0.68rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade {
+  animation: fade 0.35s ease-out both;
+}
+.animate-slide-up {
+  animation: slideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

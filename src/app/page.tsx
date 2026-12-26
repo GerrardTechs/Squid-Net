@@ -137,6 +137,8 @@ export default function HomePage() {
   const [zonesMap, setZonesMap] = useState<Record<ZoneKey, ZoneData>>(ZONES);
 
   const waNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '6281929967726';
+  const gmapsUrl = process.env.NEXT_PUBLIC_GMAPS_URL || '';
+  const gmapsEmbedUrl = process.env.NEXT_PUBLIC_GMAPS_EMBED_URL || '';
 
   useEffect(() => {
     void (async () => {
@@ -577,39 +579,81 @@ export default function HomePage() {
       </section>
 
       {/* =======================================================
-          SECTION 5: LOKASI & TOKO CTA
-         ======================================================= */}
-      <section id="lokasi" className="relative isolate border-t border-cyan-400/15 py-16">
-        <div className="bg-tactical-grid pointer-events-none absolute inset-0 -z-10 opacity-40" />
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-cyan-400/25 bg-[#0b1322]/85 p-8 backdrop-blur-xl md:flex-row md:items-center">
-            <div>
-              <p className="font-display text-xs font-bold tracking-[0.25em] text-[#00e5ff]">
-                KUNJUNGI MARKAS KAMI
-              </p>
-              <h2 className="font-display mt-2 text-2xl font-black text-white">
-                SQUID.NET · TELUKBETUNG SELATAN
-              </h2>
-              <p className="mt-2 text-sm text-slate-300">
-                Jl. Laksamana Malahayati No. 16, Telukbetung Selatan, Bandar Lampung · Buka Setiap Hari
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Link href="/shop" className="btn clip-tactical !rounded-none font-display text-xs">
-                BELANJA KOMPONEN
-              </Link>
-              <a
-                href={`https://wa.me/${waNumber}`}
-                target="_blank"
-                rel="noreferrer"
-                className="ghost clip-tactical !rounded-none font-display text-xs text-[#00e5ff]"
-              >
-                CHAT WHATSAPP
-              </a>
-            </div>
-          </div>
+    SECTION 5: LOKASI, PETA PRESISI & TOKO CTA
+   ======================================================= */}
+<section id="lokasi" className="relative isolate border-t border-cyan-400/15 py-16">
+  <div className="bg-tactical-grid pointer-events-none absolute inset-0 -z-10 opacity-40" />
+  <div className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6">
+    {/* Kartu Info & CTA */}
+    <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-cyan-400/25 bg-[#0b1322]/85 p-8 backdrop-blur-xl md:flex-row md:items-center">
+      <div>
+        <p className="font-display text-xs font-bold tracking-[0.25em] text-[#00e5ff]">
+          KUNJUNGI MARKAS KAMI
+        </p>
+        <h2 className="font-display mt-2 text-2xl font-black text-white">
+          SQUID.NET · TELUKBETUNG SELATAN
+        </h2>
+        <p className="mt-2 text-sm text-slate-300">
+          Jl. Laksamana Malahayati No. 16, Pesawahan, Telukbetung Selatan, Bandar Lampung · Buka Setiap Hari
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/shop" className="btn clip-tactical !rounded-none font-display text-xs">
+          BELANJA KOMPONEN
+        </Link>
+        <a
+          href={`https://wa.me/${waNumber}`}
+          target="_blank"
+          rel="noreferrer"
+          className="ghost clip-tactical !rounded-none font-display text-xs text-[#00e5ff]"
+        >
+          CHAT WHATSAPP
+        </a>
+        {gmapsUrl && (
+          <a
+            href={gmapsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="ghost clip-tactical !rounded-none !border-emerald-400/40 font-display text-xs text-emerald-300"
+          >
+            📍 BUKA RUTE GMAPS
+          </a>
+        )}
+      </div>
+    </div>
+
+    {/* Peta Interaktif Google Maps Presisi */}
+    {gmapsEmbedUrl && (
+      <div className="overflow-hidden rounded-3xl border border-cyan-400/25 bg-[#050a14] shadow-[0_0_35px_rgba(0,229,255,0.12)]">
+        <div className="flex items-center justify-between border-b border-cyan-400/15 bg-[#0b1322]/90 px-5 py-3">
+          <span className="font-display text-[11px] font-bold tracking-[0.2em] text-[#00e5ff]">
+            ● LIVE MAP · PIN PRESISI LOKASI
+          </span>
+          {gmapsUrl && (
+            <a
+              href={gmapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-display text-[11px] font-bold text-slate-300 hover:text-[#00e5ff]"
+            >
+              Petunjuk Arah →
+            </a>
+          )}
         </div>
-      </section>
+        <div className="relative h-[320px] w-full sm:h-[380px]">
+          <iframe
+            title="Lokasi SQUID.NET Telukbetung Selatan"
+            src={gmapsEmbedUrl}
+            className="h-full w-full border-0 opacity-90 brightness-90 contrast-110 grayscale-[35%] invert-[92%] hue-rotate-180 transition-opacity hover:opacity-100"
+            loading="lazy"
+            allowFullScreen
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </div>
+      </div>
+    )}
+  </div>
+</section>
     </main>
   );
 }

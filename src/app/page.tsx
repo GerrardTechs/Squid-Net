@@ -202,8 +202,14 @@ export default function HomePage() {
 
   function selectZoneAndScroll(key: ZoneKey) {
     setZone(key);
-    document.getElementById('tarif')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => {
+      const el = document.getElementById('tarif');
+      if (!el) return;
+      const y = el.getBoundingClientRect().top + window.scrollY - 64;
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    }, 50);
   }
+  
   function handleRequestGame(e: React.FormEvent) {
     e.preventDefault();
     const text = gameReq.trim()

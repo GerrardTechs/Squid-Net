@@ -200,6 +200,10 @@ export default function HomePage() {
   const activeZone = zonesMap[zone];
   const currentBanner = banners[bannerIdx];
 
+  function selectZoneAndScroll(key: ZoneKey) {
+    setZone(key);
+    document.getElementById('tarif')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   function handleRequestGame(e: React.FormEvent) {
     e.preventDefault();
     const text = gameReq.trim()
@@ -312,7 +316,7 @@ export default function HomePage() {
             {/* PC VIP */}
             <button
               type="button"
-              onClick={() => setZone('vip')}
+              onClick={() => selectZoneAndScroll('vip')}
               className={`clip-card-tr group relative flex min-h-[260px] flex-col justify-between overflow-hidden border p-6 text-left transition-transform hover:-translate-y-1.5 ${
                 zone === 'vip'
                   ? 'border-red-400 ring-2 ring-red-500/50'
@@ -340,7 +344,7 @@ export default function HomePage() {
             {/* PC AC */}
             <button
               type="button"
-              onClick={() => setZone('ac')}
+              onClick={() => selectZoneAndScroll('ac')}
               className={`clip-card-tr group relative flex min-h-[260px] flex-col justify-between overflow-hidden border p-6 text-left transition-transform hover:-translate-y-1.5 ${
                 zone === 'ac'
                   ? 'border-amber-300 ring-2 ring-amber-400/50'
@@ -368,7 +372,7 @@ export default function HomePage() {
             {/* PC REGULAR */}
             <button
               type="button"
-              onClick={() => setZone('regular')}
+              onClick={() => selectZoneAndScroll('regular')}
               className={`clip-card-tr group relative flex min-h-[260px] flex-col justify-between overflow-hidden border p-6 text-left transition-transform hover:-translate-y-1.5 ${
                 zone === 'regular'
                   ? 'border-cyan-300 ring-2 ring-cyan-400/50'
@@ -398,7 +402,7 @@ export default function HomePage() {
             {/* PS3 & PS4 */}
             <button
               type="button"
-              onClick={() => setZone('ps')}
+              onClick={() => selectZoneAndScroll('ps')}
               className={`clip-card-tr group relative flex min-h-[260px] flex-col justify-between overflow-hidden border p-6 text-left transition-transform hover:-translate-y-1.5 ${
                 zone === 'ps'
                   ? 'border-violet-300 ring-2 ring-violet-400/50'
@@ -429,8 +433,8 @@ export default function HomePage() {
       {/* =======================================================
           SECTION 3: DAFTAR TARIF (Background Foto 6: bg-tarif.jpg)
          ======================================================= */}
-      <section id="tarif" className="relative isolate border-t border-cyan-400/15 py-20 sm:py-24">
-        <SectionBackdrop imageSrc="/images/bg-tarif.jpg" photoOpacity="opacity-35" />
+          <section id="tarif" className="relative isolate scroll-mt-16 border-t border-cyan-400/15 py-20 sm:py-24">
+          <SectionBackdrop imageSrc="/images/bg-tarif.jpg" photoOpacity="opacity-35" />
 
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="rounded-3xl border border-cyan-400/25 bg-[#07101f]/80 p-6 backdrop-blur-xl sm:p-8">

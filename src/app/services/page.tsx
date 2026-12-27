@@ -208,7 +208,6 @@ export default function ServicesPage() {
                   >
                     <option value="PC Desktop / Gaming">PC Desktop / Gaming</option>
                     <option value="Laptop / Notebook">Laptop / Notebook</option>
-                    <option value="Rakit PC Baru">Rakit PC Baru</option>
                     <option value="Konsol PS3 / PS4">Konsol PS3 / PS4</option>
                   </select>
                 </div>

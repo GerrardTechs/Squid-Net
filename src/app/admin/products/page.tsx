@@ -251,34 +251,39 @@ export default function AdminProductsPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="ghost py-1.5 text-xs" onClick={() => openEdit(p)}>
-                      Edit Detail
-                    </button>
-                    {p.isActive ? (
-                      <button
-                        type="button"
-                        className="ghost py-1.5 text-xs text-red-500"
-                        disabled={busy}
-                        onClick={() =>
-                          confirm(`Nonaktifkan ${p.name}?`) &&
-                          run(`${BASE}/${p.id}`, 'DELETE', undefined, 'Produk dinonaktifkan ✓')
-                        }
-                      >
-                        Nonaktifkan
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="ghost py-1.5 text-xs text-emerald-600"
-                        disabled={busy}
-                        onClick={() =>
-                          run(`${BASE}/${p.id}`, 'PATCH', { isActive: true }, 'Produk diaktifkan kembali ✓')
-                        }
-                      >
-                        Aktifkan
-                      </button>
-                    )}
-                  </div>
+  <button type="button" className="ghost py-1.5 text-xs" onClick={() => openEdit(p)}>
+    Edit Detail
+  </button>
+
+  <button
+    type="button"
+    className={`ghost py-1.5 text-xs ${p.isActive ? 'text-amber-400' : 'text-emerald-500'}`}
+    disabled={busy}
+    onClick={() =>
+      confirm(`${p.isActive ? 'Nonaktifkan' : 'Aktifkan'} ${p.name}?`) &&
+      run(
+        `${BASE}/${p.id}`,
+        'PATCH',
+        { isActive: !p.isActive },
+        p.isActive ? 'Produk dinonaktifkan ✓' : 'Produk diaktifkan kembali ✓'
+      )
+    }
+  >
+    {p.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+  </button>
+
+  <button
+    type="button"
+    className="ghost py-1.5 text-xs text-red-500"
+    disabled={busy}
+    onClick={() =>
+      confirm(`Hapus permanen "${p.name}"? Data produk & fotonya akan hilang permanen.`) &&
+      run(`${BASE}/${p.id}`, 'DELETE', undefined, 'Produk dihapus permanen ✓')
+    }
+  >
+    Hapus
+  </button>
+</div>
                 </div>
 
                 {/* Images */}

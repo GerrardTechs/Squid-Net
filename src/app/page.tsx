@@ -20,7 +20,10 @@ type ServiceItem = {
   name: string;
   description?: string;
   basePrice?: number;
+  estimatedDays?: number;
   estimatedDuration?: string;
+  image?: { url: string };
+  imageUrl?: string;
 };
 
 type ZoneKey = 'vip' | 'ac' | 'regular' | 'ps';
@@ -209,7 +212,7 @@ export default function HomePage() {
       window.scrollTo({ top: y, behavior: 'smooth' });
     }, 50);
   }
-  
+
   function handleRequestGame(e: React.FormEvent) {
     e.preventDefault();
     const text = gameReq.trim()
@@ -531,59 +534,75 @@ export default function HomePage() {
           </div>
 
           <div className="mt-12 grid items-center gap-6 md:grid-cols-3">
-            {services.map((srv, idx) => {
-              const isCenter = idx === 1;
-              return (
-                <div
-                  key={srv.id ?? srv._id ?? srv.name}
-                  className={`flex flex-col justify-between rounded-2xl border p-6 backdrop-blur-xl transition-transform hover:-translate-y-1.5 ${
-                    isCenter
-                      ? 'min-h-[360px] border-[#00e5ff] bg-[#071526]/88 shadow-[0_0_35px_rgba(0,229,255,0.2)]'
-                      : 'min-h-[310px] border-cyan-400/20 bg-[#07101f]/80'
-                  }`}
-                >
-                  <div>
-                    {isCenter && (
-                      <span className="mb-3 inline-block rounded-full border border-[#00e5ff]/50 bg-[#00e5ff]/15 px-3 py-1 font-display text-[10px] font-bold tracking-widest text-[#00e5ff]">
-                        PALING POPULER
-                      </span>
-                    )}
-                    <p className="font-display text-[10px] font-bold tracking-widest text-slate-400">
-                      {srv.code || `SRV-0${idx + 1}`} · ESTIMASI {srv.estimatedDuration || '1 Hari'}
-                    </p>
-                    <h3 className="font-display mt-2 text-lg font-black text-white">{srv.name}</h3>
-                    <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
-                      {srv.description || 'Penanganan teknisi berpengalaman dengan garansi pengerjaan.'}
-                    </p>
-                  </div>
+          {services.map((srv, idx) => {
+  const isCenter = idx === 1;
+  const imgUrl = srv.image?.url || srv.imageUrl;
 
-                  <div className="my-6 flex justify-center">
-                    <Link
-                      href="/services"
-                      aria-label={`Booking ${srv.name}`}
-                      className="flex h-12 w-12 items-center justify-center rounded-full border border-[#00e5ff]/50 bg-[#00e5ff]/15 text-[#00e5ff] shadow-[0_0_20px_rgba(0,229,255,0.25)] transition hover:scale-110 hover:bg-[#00e5ff] hover:text-[#040812]"
-                    >
-                      ▶
-                    </Link>
-                  </div>
+  return (
+    <div
+      key={srv.id ?? srv._id ?? srv.name}
+      className={`flex flex-col justify-between rounded-2xl border p-6 backdrop-blur-xl transition-transform hover:-translate-y-1.5 ${
+        isCenter
+          ? 'min-h-[360px] border-[#00e5ff] bg-[#071526]/88 shadow-[0_0_35px_rgba(0,229,255,0.2)]'
+          : 'min-h-[310px] border-cyan-400/20 bg-[#07101f]/80'
+      }`}
+    >
+      <div>
+        {isCenter && (
+          <span className="mb-3 inline-block rounded-full border border-[#00e5ff]/50 bg-[#00e5ff]/15 px-3 py-1 font-display text-[10px] font-bold tracking-widest text-[#00e5ff]">
+            PALING POPULER
+          </span>
+        )}
+        <p className="font-display text-[10px] font-bold tracking-widest text-slate-400">
+          {srv.code || `SRV-0${idx + 1}`} · ESTIMASI{' '}
+          {srv.estimatedDuration || (srv.estimatedDays ? `${srv.estimatedDays} Hari` : '1 Hari')}
+        </p>
+        <h3 className="font-display mt-2 text-lg font-black text-white">{srv.name}</h3>
+        <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
+          {srv.description || 'Penanganan teknisi berpengalaman dengan garansi pengerjaan.'}
+        </p>
+      </div>
 
-                  <div className="flex items-end justify-between border-t border-white/10 pt-4">
-                    <div>
-                      <p className="text-[11px] text-slate-400">Mulai dari</p>
-                      <p className="font-display text-lg font-black text-[#00e5ff]">
-                        {rupiah(srv.basePrice ?? 50000)}
-                      </p>
-                    </div>
-                    <Link
-                      href="/services"
-                      className="font-display text-xs font-bold text-[#00e5ff] hover:underline"
-                    >
-                      Booking →
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
+      {/* Tampilkan foto jika ada, fallback ke tombol play jika belum upload foto */}
+      <div className="my-5">
+        {imgUrl ? (
+          <Link href="/services" className="block overflow-hidden rounded-xl border border-cyan-400/25">
+            <img
+              src={imgUrl}
+              alt={srv.name}
+              className="aspect-video w-full object-cover transition-transform duration-300 hover:scale-105"
+            />
+          </Link>
+        ) : (
+          <div className="flex justify-center">
+            <Link
+              href="/services"
+              aria-label={`Booking ${srv.name}`}
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-[#00e5ff]/50 bg-[#00e5ff]/15 text-[#00e5ff] shadow-[0_0_20px_rgba(0,229,255,0.25)] transition hover:scale-110 hover:bg-[#00e5ff] hover:text-[#040812]"
+            >
+              ▶
+            </Link>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-end justify-between border-t border-white/10 pt-4">
+        <div>
+          <p className="text-[11px] text-slate-400">Mulai dari</p>
+          <p className="font-display text-lg font-black text-[#00e5ff]">
+            {rupiah(srv.basePrice ?? 50000)}
+          </p>
+        </div>
+        <Link
+          href="/services"
+          className="font-display text-xs font-bold text-[#00e5ff] hover:underline"
+        >
+          Booking →
+        </Link>
+      </div>
+    </div>
+  );
+})}
           </div>
         </div>
       </section>

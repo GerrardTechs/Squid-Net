@@ -12,7 +12,9 @@ type ServiceItem = {
   name: string;
   description?: string;
   basePrice?: number;
+  estimatedDays?: number;
   estimatedDuration?: string;
+  image?: { url: string };
   imageUrl?: string;
 };
 
@@ -66,7 +68,7 @@ export default function ServicesPage() {
 
     setSubmitting(true);
     try {
-      const res = await api('/api/tickets', {
+      const res = await api('/api/service-tickets', {
         method: 'POST',
         body: JSON.stringify({
           serviceId: selected?.id || selected?._id,
@@ -135,47 +137,56 @@ export default function ServicesPage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {services.map((srv) => {
-                  const sid = srv.id || srv._id || srv.name;
-                  const isActive = (selected?.id || selected?._id || selected?.name) === sid;
-                  return (
-                    <button
-                      key={sid}
-                      type="button"
-                      onClick={() => setSelected(srv)}
-                      className={`clip-card-tr flex flex-col justify-between border p-5 text-left transition-all ${
-                        isActive
-                          ? 'border-[#00e5ff] bg-[#071a2e]/95 shadow-[0_0_28px_rgba(0,229,255,0.2)]'
-                          : 'border-cyan-400/20 bg-[#0b1322]/85 hover:border-cyan-400/50'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-display text-[10px] font-bold tracking-widest text-cyan-300">
-                            {srv.code || 'SERVICE'}
-                          </span>
-                          <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                            ⏱ {srv.estimatedDuration || '1-2 Hari'}
-                          </span>
-                        </div>
-                        <h3 className="font-display mt-2 text-base font-black text-white">
-                          {srv.name}
-                        </h3>
-                        <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                          {srv.description || 'Penanganan teknisi berpengalaman dengan pengecekan menyeluruh.'}
-                        </p>
-                      </div>
+  const sid = srv.id || srv._id || srv.name;
+  const isActive = (selected?.id || selected?._id || selected?.name) === sid;
+  const imgUrl = srv.image?.url || srv.imageUrl;
 
-                      <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-                        <span className="font-display text-base font-black text-[#00e5ff]">
-                          {rupiah(srv.basePrice ?? 50000)}
-                        </span>
-                        <span className="text-[11px] font-bold text-slate-300">
-                          {isActive ? '✓ Dipilih' : 'Pilih →'}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+  return (
+    <button
+      key={sid}
+      type="button"
+      onClick={() => setSelected(srv)}
+      className={`clip-card-tr flex flex-col justify-between overflow-hidden border p-5 text-left transition-all ${
+        isActive
+          ? 'border-[#00e5ff] bg-[#071a2e]/95 shadow-[0_0_28px_rgba(0,229,255,0.2)]'
+          : 'border-cyan-400/20 bg-[#0b1322]/85 hover:border-cyan-400/50'
+      }`}
+    >
+      <div>
+        {imgUrl && (
+          <img
+            src={imgUrl}
+            alt={srv.name}
+            className="mb-3 aspect-video w-full rounded-xl border border-cyan-400/20 object-cover"
+          />
+        )}
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-display text-[10px] font-bold tracking-widest text-cyan-300">
+            {srv.code || 'SERVICE'}
+          </span>
+          <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+            ⏱ {srv.estimatedDuration || (srv.estimatedDays ? `${srv.estimatedDays} Hari` : '1-2 Hari')}
+          </span>
+        </div>
+        <h3 className="font-display mt-2 text-base font-black text-white">
+          {srv.name}
+        </h3>
+        <p className="mt-2 text-xs leading-relaxed text-slate-300">
+          {srv.description || 'Penanganan teknisi berpengalaman dengan pengecekan menyeluruh.'}
+        </p>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
+        <span className="font-display text-base font-black text-[#00e5ff]">
+          {rupiah(srv.basePrice ?? 50000)}
+        </span>
+        <span className="text-[11px] font-bold text-slate-300">
+          {isActive ? '✓ Dipilih' : 'Pilih →'}
+        </span>
+      </div>
+    </button>
+  );
+})}
               </div>
             )}
           </div>

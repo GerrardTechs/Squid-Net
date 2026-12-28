@@ -8,6 +8,7 @@ type Banner = {
   id?: string;
   _id?: string;
   title?: string;
+  image?: { url: string };
   imageUrl?: string;
   linkUrl?: string;
   isActive?: boolean;
@@ -148,7 +149,7 @@ export default function HomePage() {
       try {
         const b = await api<Banner[]>('/api/banners');
         if (b.success && Array.isArray(b.data)) {
-          const active = b.data.filter((x) => x.isActive !== false && x.imageUrl);
+          const active = b.data.filter((x) => x.isActive !== false && (x.image?.url || x.imageUrl));
           if (active.length) setBanners(active);
         }
       } catch {
@@ -202,6 +203,19 @@ export default function HomePage() {
 
   const activeZone = zonesMap[zone];
   const currentBanner = banners[bannerIdx];
+  const bannerImg = currentBanner?.image?.url || currentBanner?.imageUrl;
+
+  {bannerImg ? (
+    <div className="mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 shadow-[0_0_40px_rgba(0,229,255,0.18)]">
+      <a href={currentBanner?.linkUrl || '/shop'} className="block">
+        <img
+          src={bannerImg}
+          alt={currentBanner?.title || 'Promo SQUID.NET'}
+          className="max-h-[340px] w-full object-cover"
+        />
+      </a>
+    </div>
+  ) : null}
 
   function selectZoneAndScroll(key: ZoneKey) {
     setZone(key);

@@ -143,6 +143,7 @@ export default function HomePage() {
   const [gameReq, setGameReq] = useState('');
   const [banners, setBanners] = useState<Banner[]>([]);
   const [bannerIdx, setBannerIdx] = useState(0);
+  const [bannerPaused, setBannerPaused] = useState(false);
   const [services, setServices] = useState<ServiceItem[]>(FALLBACK_SERVICES);
   const [zonesMap, setZonesMap] = useState<Record<ZoneKey, ZoneData>>(ZONES);
   const [announcements, setAnnouncements] = useState<Banner[]>([]);
@@ -213,16 +214,16 @@ const [secondaryBanners, setSecondaryBanners] = useState<Banner[]>([]);
   }, []);
 
   useEffect(() => {
-    if (banners.length <= 1) return;
-    const t = setInterval(() => setBannerIdx((i) => (i + 1) % banners.length), 5000);
+    if (banners.length <= 1 || bannerPaused) return;
+    const t = setInterval(() => {
+      setBannerIdx((i) => (i + 1) % banners.length);
+    }, 5000);
     return () => clearInterval(t);
-  }, [banners.length]);
+  }, [banners.length, bannerPaused]);
 
   const activeZone = zonesMap[zone];
-  const currentBanner = banners[bannerIdx];
-  const bannerImg = currentBanner?.image?.url || currentBanner?.imageUrl;
-  const bannerLink = currentBanner?.linkUrl?.trim() || '';
-  const isExternalBanner = bannerLink.startsWith('http');
+  const safeBannerIdx = banners.length > 0 ? bannerIdx % banners.length : 0;
+  const hasAnyBannerText = banners.some((b) => b.badge || b.title || b.subtitle);
 
   function selectZoneAndScroll(key: ZoneKey) {
     setZone(key);
@@ -259,44 +260,130 @@ const [secondaryBanners, setSecondaryBanners] = useState<Banner[]>([]);
         </div>
 
         <div className="mx-auto w-full max-w-6xl px-4 text-center sm:px-6">
-        {bannerImg ? (
-  <div className="mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#07101f]/90 text-left shadow-[0_0_40px_rgba(0,229,255,0.18)]">
-    {bannerLink ? (
-      <a
-        href={bannerLink}
-        target={isExternalBanner ? '_blank' : undefined}
-        rel={isExternalBanner ? 'noreferrer' : undefined}
-        className="block"
-      >
-        <img
-          src={bannerImg}
-          alt={currentBanner?.title || 'Banner SQUID.NET'}
-          className="max-h-[340px] w-full object-cover"
-        />
-      </a>
-    ) : (
-      <img
-        src={bannerImg}
-        alt={currentBanner?.title || 'Banner SQUID.NET'}
-        className="max-h-[340px] w-full object-cover"
-      />
-    )}
+        {banners.length > 0 ? (
+  <div
+    onMouseEnter={() => setBannerPaused(true)}
+    onMouseLeave={() => setBannerPaused(false)}
+    className="group relative mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#07101f]/90 text-left shadow-[0_0_40px_rgba(0,229,255,0.18)]"
+  >
+    {/* Area Gambar: Crossfade + Subtle Zoom */}
+    <div className="relative aspect-[16/7] max-h-[340px] w-full overflow-hidden bg-[#040812] sm:aspect-[8/3]">
+  {/* Track Geser Samping */}
+  <div
+    className="flex h-full w-full transition-transform duration-700 ease-out"
+    style={{ transform: `translateX(-${safeBannerIdx * 100}%)` }}
+  >
+    {banners.map((b, i) => {
+      const img = b.image?.url || b.imageUrl || '';
+      const link = b.linkUrl?.trim() || '';
+      const isExternal = link.startsWith('http');
+      const isActive = i === safeBannerIdx;
 
-    {(currentBanner?.title || currentBanner?.subtitle) && (
-      <div className="border-t border-cyan-400/20 px-5 py-3.5 text-center">
-        {currentBanner.badge && (
-          <span className="mb-1 inline-block rounded bg-[#00e5ff]/20 px-2 py-0.5 font-display text-[10px] font-bold tracking-widest text-[#00e5ff]">
-            {currentBanner.badge}
-          </span>
-        )}
-        {currentBanner.title && (
-          <p className="font-display text-sm font-black tracking-wide text-white sm:text-base">
-            {currentBanner.title}
-          </p>
-        )}
-        {currentBanner.subtitle && (
-          <p className="mt-0.5 text-xs text-slate-300">{currentBanner.subtitle}</p>
-        )}
+      const imgEl = (
+        <img
+          src={img}
+          alt={b.title || `Banner SQUID.NET ${i + 1}`}
+          className="h-full w-full object-cover"
+        />
+      );
+
+      return (
+        <div
+          key={b.id ?? b._id ?? i}
+          aria-hidden={!isActive}
+          className="h-full w-full shrink-0"
+        >
+          {link ? (
+            <a
+              href={link}
+              target={isExternal ? '_blank' : undefined}
+              rel={isExternal ? 'noreferrer' : undefined}
+              tabIndex={isActive ? 0 : -1}
+              className="block h-full w-full"
+            >
+              {imgEl}
+            </a>
+          ) : (
+            imgEl
+          )}
+        </div>
+      );
+    })}
+  </div>
+
+  {/* Panah Kiri / Kanan (muncul saat hover, jika banner > 1) */}
+  {banners.length > 1 && (
+    <>
+      <button
+        type="button"
+        aria-label="Banner sebelumnya"
+        onClick={() => setBannerIdx((safeBannerIdx - 1 + banners.length) % banners.length)}
+        className="absolute left-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-cyan-400/40 bg-[#040812]/70 text-cyan-300 opacity-0 backdrop-blur-sm transition hover:bg-[#00e5ff] hover:text-[#040812] group-hover:opacity-100"
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        aria-label="Banner berikutnya"
+        onClick={() => setBannerIdx((safeBannerIdx + 1) % banners.length)}
+        className="absolute right-3 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-cyan-400/40 bg-[#040812]/70 text-cyan-300 opacity-0 backdrop-blur-sm transition hover:bg-[#00e5ff] hover:text-[#040812] group-hover:opacity-100"
+      >
+        ›
+      </button>
+    </>
+  )}
+
+  {/* Indikator Titik (Dots) */}
+  {banners.length > 1 && (
+    <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 backdrop-blur-sm">
+      {banners.map((b, i) => (
+        <button
+          key={b.id ?? b._id ?? i}
+          type="button"
+          aria-label={`Lihat banner ${i + 1}`}
+          onClick={() => setBannerIdx(i)}
+          className={`h-2 rounded-full transition-all duration-300 ${
+            i === safeBannerIdx
+              ? 'w-6 bg-[#00e5ff] shadow-[0_0_10px_rgba(0,229,255,0.6)]'
+              : 'w-2 bg-white/40 hover:bg-white/75'
+          }`}
+        />
+      ))}
+    </div>
+  )}
+</div>
+
+    {/* Area Teks: Fade Sinkron tanpa Tinggi Lompat */}
+    {hasAnyBannerText && (
+      <div className="grid border-t border-cyan-400/20 px-5 py-3.5 text-center">
+        {banners.map((b, i) => {
+          const isActive = i === safeBannerIdx;
+          return (
+            <div
+              key={b.id ?? b._id ?? i}
+              aria-hidden={!isActive}
+              className={`col-start-1 row-start-1 transition-all duration-500 ease-in-out ${
+                isActive
+                  ? 'translate-y-0 opacity-100'
+                  : 'pointer-events-none translate-y-1 opacity-0'
+              }`}
+            >
+              {b.badge && (
+                <span className="mb-1 inline-block rounded bg-[#00e5ff]/20 px-2 py-0.5 font-display text-[10px] font-bold tracking-widest text-[#00e5ff]">
+                  {b.badge}
+                </span>
+              )}
+              {b.title && (
+                <p className="font-display text-sm font-black tracking-wide text-white sm:text-base">
+                  {b.title}
+                </p>
+              )}
+              {b.subtitle && (
+                <p className="mt-0.5 text-xs text-slate-300">{b.subtitle}</p>
+              )}
+            </div>
+          );
+        })}
       </div>
     )}
   </div>

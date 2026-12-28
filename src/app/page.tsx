@@ -4,10 +4,16 @@ import { useEffect, useState } from 'react';
 import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { api, rupiah } from '@/lib/api';
 
+type BannerPlacement = 'PRIMARY' | 'ANNOUNCEMENT' | 'SECONDARY';
+
 type Banner = {
   id?: string;
   _id?: string;
   title?: string;
+  subtitle?: string;
+  badge?: string;
+  endDate?: string;
+  placement?: BannerPlacement;
   image?: { url: string };
   imageUrl?: string;
   linkUrl?: string;
@@ -139,6 +145,8 @@ export default function HomePage() {
   const [bannerIdx, setBannerIdx] = useState(0);
   const [services, setServices] = useState<ServiceItem[]>(FALLBACK_SERVICES);
   const [zonesMap, setZonesMap] = useState<Record<ZoneKey, ZoneData>>(ZONES);
+  const [announcements, setAnnouncements] = useState<Banner[]>([]);
+const [secondaryBanners, setSecondaryBanners] = useState<Banner[]>([]);
 
   const waNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '6281929967726';
   const gmapsUrl = process.env.NEXT_PUBLIC_GMAPS_URL || '';
@@ -149,8 +157,17 @@ export default function HomePage() {
       try {
         const b = await api<Banner[]>('/api/banners');
         if (b.success && Array.isArray(b.data)) {
-          const active = b.data.filter((x) => x.isActive !== false && (x.image?.url || x.imageUrl));
-          if (active.length) setBanners(active);
+          const active = b.data.filter((x) => x.isActive !== false);
+          const primary = active.filter(
+            (x) => (x.placement ?? 'PRIMARY') === 'PRIMARY' && (x.image?.url || x.imageUrl)
+          );
+          const info = active.filter((x) => x.placement === 'ANNOUNCEMENT');
+          const secondary = active.filter(
+            (x) => x.placement === 'SECONDARY' && (x.image?.url || x.imageUrl)
+          );
+          setBanners(primary);
+          setAnnouncements(info);
+          setSecondaryBanners(secondary);
         }
       } catch {
         // Fallback ke Hero default
@@ -204,6 +221,8 @@ export default function HomePage() {
   const activeZone = zonesMap[zone];
   const currentBanner = banners[bannerIdx];
   const bannerImg = currentBanner?.image?.url || currentBanner?.imageUrl;
+  const bannerLink = currentBanner?.linkUrl?.trim() || '';
+  const isExternalBanner = bannerLink.startsWith('http');
 
   function selectZoneAndScroll(key: ZoneKey) {
     setZone(key);
@@ -241,14 +260,45 @@ export default function HomePage() {
 
         <div className="mx-auto w-full max-w-6xl px-4 text-center sm:px-6">
         {bannerImg ? (
-  <div className="mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 shadow-[0_0_40px_rgba(0,229,255,0.18)]">
-    <a href={currentBanner?.linkUrl || '/shop'} className="block">
+  <div className="mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 bg-[#07101f]/90 text-left shadow-[0_0_40px_rgba(0,229,255,0.18)]">
+    {bannerLink ? (
+      <a
+        href={bannerLink}
+        target={isExternalBanner ? '_blank' : undefined}
+        rel={isExternalBanner ? 'noreferrer' : undefined}
+        className="block"
+      >
+        <img
+          src={bannerImg}
+          alt={currentBanner?.title || 'Banner SQUID.NET'}
+          className="max-h-[340px] w-full object-cover"
+        />
+      </a>
+    ) : (
       <img
         src={bannerImg}
-        alt={currentBanner?.title || 'Promo SQUID.NET'}
+        alt={currentBanner?.title || 'Banner SQUID.NET'}
         className="max-h-[340px] w-full object-cover"
       />
-    </a>
+    )}
+
+    {(currentBanner?.title || currentBanner?.subtitle) && (
+      <div className="border-t border-cyan-400/20 px-5 py-3.5 text-center">
+        {currentBanner.badge && (
+          <span className="mb-1 inline-block rounded bg-[#00e5ff]/20 px-2 py-0.5 font-display text-[10px] font-bold tracking-widest text-[#00e5ff]">
+            {currentBanner.badge}
+          </span>
+        )}
+        {currentBanner.title && (
+          <p className="font-display text-sm font-black tracking-wide text-white sm:text-base">
+            {currentBanner.title}
+          </p>
+        )}
+        {currentBanner.subtitle && (
+          <p className="mt-0.5 text-xs text-slate-300">{currentBanner.subtitle}</p>
+        )}
+      </div>
+    )}
   </div>
 ) : null}
 
@@ -608,6 +658,131 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+{/* =======================================================
+    SECTION 4B: HIGHLIGHT PENGUMUMAN & BANNER SEKUNDER
+   ======================================================= */}
+{(announcements.length > 0 || secondaryBanners.length > 0) && (
+  <section id="pengumuman" className="relative isolate border-t border-cyan-400/15 py-16 sm:py-20">
+    <div className="bg-tactical-grid pointer-events-none absolute inset-0 -z-10 opacity-35" />
+    <div className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
+      {/* Highlight Informasi (Teks) */}
+      {announcements.length > 0 && (
+        <div>
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <div>
+              <p className="font-display text-xs font-bold tracking-[0.25em] text-[#00e5ff]">
+                INFO TERKINI
+              </p>
+              <h2 className="font-display mt-1 text-2xl font-black text-white sm:text-3xl">
+                HIGHLIGHT INFORMASI
+              </h2>
+            </div>
+            <Link
+              href="/pengumuman"
+              className="font-display shrink-0 text-xs font-bold text-[#00e5ff] hover:underline"
+            >
+              Semua info →
+            </Link>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {announcements.slice(0, 4).map((item) => (
+              <div
+                key={item.id ?? item._id ?? item.title}
+                className="rounded-2xl border border-cyan-400/25 bg-[#071526]/85 p-5 backdrop-blur-xl"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {item.badge && (
+                    <span className="rounded bg-[#00e5ff] px-2 py-0.5 font-display text-[10px] font-black text-[#040812]">
+                      {item.badge}
+                    </span>
+                  )}
+                  {item.endDate && (
+                    <span className="text-[11px] font-semibold text-amber-300">{item.endDate}</span>
+                  )}
+                </div>
+                <h3 className="font-display mt-2 text-base font-black text-white">{item.title}</h3>
+                {item.subtitle && (
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{item.subtitle}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Banner Sekunder (Promosi / Lomba / Event) */}
+      {secondaryBanners.length > 0 && (
+        <div>
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <h2 className="font-display text-2xl font-black text-white sm:text-3xl">
+              PROMO &amp; EVENT
+            </h2>
+            <Link
+              href="/pengumuman"
+              className="font-display shrink-0 text-xs font-bold text-[#00e5ff] hover:underline"
+            >
+              Lihat semua →
+            </Link>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {secondaryBanners.slice(0, 3).map((item) => {
+              const img = item.image?.url || item.imageUrl || '';
+              const link = item.linkUrl?.trim() || '';
+              const cardContent = (
+                <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-cyan-400/25 bg-[#07101f]/90 transition-transform hover:-translate-y-1">
+                  <img
+                    src={img}
+                    alt={item.title || 'Promo SQUID.NET'}
+                    className="aspect-[4/5] w-full bg-[#040812] object-contain"
+                  />
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      {item.badge && (
+                        <span className="inline-block rounded bg-[#00e5ff]/20 px-2 py-0.5 font-display text-[10px] font-bold text-[#00e5ff]">
+                          {item.badge}
+                        </span>
+                      )}
+                      <h3 className="font-display mt-2 text-base font-black text-white">
+                        {item.title}
+                      </h3>
+                      {item.subtitle && (
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                          {item.subtitle}
+                        </p>
+                      )}
+                    </div>
+                    {item.endDate && (
+                      <p className="mt-3 border-t border-white/10 pt-2.5 text-[11px] font-semibold text-amber-300">
+                        Berlaku / Tutup: {item.endDate}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+
+              return link ? (
+                <a
+                  key={item.id ?? item._id ?? item.title}
+                  href={link}
+                  target={link.startsWith('http') ? '_blank' : undefined}
+                  rel={link.startsWith('http') ? 'noreferrer' : undefined}
+                  className="block"
+                >
+                  {cardContent}
+                </a>
+              ) : (
+                <div key={item.id ?? item._id ?? item.title}>{cardContent}</div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+)}
 
       {/* =======================================================
     SECTION 5: LOKASI, PETA PRESISI & TOKO CTA

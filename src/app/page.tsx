@@ -205,18 +205,6 @@ export default function HomePage() {
   const currentBanner = banners[bannerIdx];
   const bannerImg = currentBanner?.image?.url || currentBanner?.imageUrl;
 
-  {bannerImg ? (
-    <div className="mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 shadow-[0_0_40px_rgba(0,229,255,0.18)]">
-      <a href={currentBanner?.linkUrl || '/shop'} className="block">
-        <img
-          src={bannerImg}
-          alt={currentBanner?.title || 'Promo SQUID.NET'}
-          className="max-h-[340px] w-full object-cover"
-        />
-      </a>
-    </div>
-  ) : null}
-
   function selectZoneAndScroll(key: ZoneKey) {
     setZone(key);
     setTimeout(() => {
@@ -252,17 +240,17 @@ export default function HomePage() {
         </div>
 
         <div className="mx-auto w-full max-w-6xl px-4 text-center sm:px-6">
-          {currentBanner?.imageUrl ? (
-            <div className="mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 shadow-[0_0_40px_rgba(0,229,255,0.18)]">
-              <a href={currentBanner.linkUrl || '/shop'} className="block">
-                <img
-                  src={currentBanner.imageUrl}
-                  alt={currentBanner.title || 'Promo SQUID.NET'}
-                  className="max-h-[340px] w-full object-cover"
-                />
-              </a>
-            </div>
-          ) : null}
+        {bannerImg ? (
+  <div className="mx-auto mb-8 max-w-4xl overflow-hidden rounded-2xl border border-cyan-400/30 shadow-[0_0_40px_rgba(0,229,255,0.18)]">
+    <a href={currentBanner?.linkUrl || '/shop'} className="block">
+      <img
+        src={bannerImg}
+        alt={currentBanner?.title || 'Promo SQUID.NET'}
+        className="max-h-[340px] w-full object-cover"
+      />
+    </a>
+  </div>
+) : null}
 
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-[#0b1322]/80 px-4 py-1.5 text-xs font-semibold text-cyan-300 backdrop-blur-md">
             <span className="text-amber-400">★ 4.3</span>

@@ -13,16 +13,39 @@ const poppins = Poppins({
   display: 'swap',
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://squid-net.vercel.app';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: 'SQUID.NET Bandar Lampung | Warnet Gaming, Rental PS3/PS4 & Jasa Service PC',
   description:
     'Warnet PC Regular & VIP, rental PS3/PS4, jasa service laptop & rakit PC transparan, serta toko komponen bergaransi di Telukbetung Selatan, Bandar Lampung.',
+  openGraph: {
+    type: 'website',
+    locale: 'id_ID',
+    url: siteUrl,
+    siteName: 'SQUID.NET',
+    title: 'SQUID.NET Bandar Lampung | Warnet Gaming, Rental PS3/PS4 & Jasa Service PC',
+    description:
+      'Warnet PC Regular & VIP, rental PS3/PS4, jasa service laptop & rakit PC transparan, serta toko komponen bergaransi di Telukbetung Selatan, Bandar Lampung.',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" className={poppins.variable} suppressHydrationWarning>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebSite',
+              name: 'SQUID.NET',
+              url: siteUrl,
+            }),
+          }}
+        />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <AuthProvider>
             <CartProvider>

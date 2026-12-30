@@ -915,36 +915,53 @@ const [secondaryBanners, setSecondaryBanners] = useState<Banner[]>([]);
       </div>
     </div>
 
-    {/* Peta Interaktif Google Maps Presisi */}
-    {gmapsEmbedUrl && (
-      <div className="overflow-hidden rounded-3xl border border-cyan-400/25 bg-[#050a14] shadow-[0_0_35px_rgba(0,229,255,0.12)]">
-        <div className="flex items-center justify-between border-b border-cyan-400/15 bg-[#0b1322]/90 px-5 py-3">
-          <span className="font-display text-[11px] font-bold tracking-[0.2em] text-[#00e5ff]">
-            ● LIVE MAP · PIN PRESISI LOKASI
-          </span>
-          {gmapsUrl && (
-            <a
-              href={gmapsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-display text-[11px] font-bold text-slate-300 hover:text-[#00e5ff]"
-            >
-              Petunjuk Arah →
-            </a>
-          )}
-        </div>
-        <div className="relative h-[320px] w-full sm:h-[380px]">
-          <iframe
-            title="Lokasi SQUID.NET Telukbetung Selatan"
-            src={gmapsEmbedUrl}
-            className="h-full w-full border-0 opacity-90 brightness-90 contrast-110 grayscale-[35%] invert-[92%] hue-rotate-180 transition-opacity hover:opacity-100"
-            loading="lazy"
-            allowFullScreen
-            referrerPolicy="no-referrer-when-downgrade"
-          />
-        </div>
+    {/* Peta Interaktif Google Maps Presisi + Bar Keluhan & Saran */}
+{gmapsEmbedUrl && (
+  <div className="overflow-hidden rounded-3xl border border-cyan-400/25 bg-[#050a14] shadow-[0_0_35px_rgba(0,229,255,0.12)]">
+    <div className="flex items-center justify-between border-b border-cyan-400/15 bg-[#0b1322]/90 px-5 py-3">
+      <span className="font-display text-[11px] font-bold tracking-[0.2em] text-[#00e5ff]">
+        ● LIVE MAP · PIN PRESISI LOKASI
+      </span>
+      {gmapsUrl && (
+        <a
+          href={gmapsUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="font-display text-[11px] font-bold text-slate-300 hover:text-[#00e5ff]"
+        >
+          Petunjuk Arah →
+        </a>
+      )}
+    </div>
+
+    <div className="relative h-[320px] w-full sm:h-[380px]">
+      <iframe
+        title="Lokasi SQUID.NET Telukbetung Selatan"
+        src={gmapsEmbedUrl}
+        className="h-full w-full border-0 opacity-90 brightness-90 contrast-110 grayscale-[35%] invert-[92%] hue-rotate-180 transition-opacity hover:opacity-100"
+        loading="lazy"
+        allowFullScreen
+        referrerPolicy="no-referrer-when-downgrade"
+      />
+    </div>
+
+    {/* Bar Keluhan & Saran */}
+    <div className="flex flex-wrap items-center justify-center gap-3 border-t border-cyan-400/15 bg-[#0b1322]/90 px-5 py-3.5 text-center sm:gap-4">
+      <div className="flex items-center gap-2 text-xs text-slate-300 sm:text-sm">
+        <span aria-hidden="true" className="text-slate-400">
+          📝
+        </span>
+        <span>Punya keluhan / saran? berikan disini</span>
       </div>
-    )}
+      <Link
+        href="/keluhan"
+        className="inline-flex items-center gap-1.5 rounded-lg bg-[#00e5ff] px-4 py-2 font-display text-xs font-black tracking-wider text-[#040812] shadow-[0_0_20px_rgba(0,229,255,0.35)] transition hover:bg-[#33ebff]"
+      >
+        KIRIM SARAN <span aria-hidden="true">→</span>
+      </Link>
+    </div>
+  </div>
+)}
   </div>
 </section>
     </main>

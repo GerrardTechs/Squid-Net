@@ -22,6 +22,18 @@ type ArenaZone = {
 
 const BASE = '/api/admin/arenas';
 
+// Ubah "Rp 8.000" -> "Rp 8K / jam" secara otomatis dari paket tarif pertama
+function formatStartPrice(tariffs?: TariffItem[], fallback = '') {
+  const firstPrice = tariffs?.[0]?.price || '';
+  const digits = firstPrice.replace(/\D/g, '');
+  if (!digits) return fallback;
+  const num = Number(digits);
+  if (num >= 1000 && num % 1000 === 0) {
+    return `Rp ${num / 1000}K / jam`;
+  }
+  return `${firstPrice} / jam`;
+}
+
 export default function AdminArenasPage() {
   const { data, loading, error, load } = useAuthFetch<ArenaZone[]>(BASE);
   const { run, busy, note, clearNote } = useAction(load);
@@ -30,7 +42,12 @@ export default function AdminArenasPage() {
   function updateTariff(idx: number, field: keyof TariffItem, value: string) {
     if (!editing) return;
     const next = editing.tariffs.map((t, i) => (i === idx ? { ...t, [field]: value } : t));
-    setEditing({ ...editing, tariffs: next });
+    // Jika harga paket pertama (index 0) diubah, ikut update Label Harga Mulai di kartu
+    const nextStartPrice =
+      idx === 0 && field === 'price'
+        ? formatStartPrice(next, editing.startPriceLabel)
+        : editing.startPriceLabel;
+    setEditing({ ...editing, tariffs: next, startPriceLabel: nextStartPrice });
   }
 
   function addTariff() {
@@ -43,9 +60,11 @@ export default function AdminArenasPage() {
 
   function removeTariff(idx: number) {
     if (!editing) return;
+    const next = editing.tariffs.filter((_, i) => i !== idx);
     setEditing({
       ...editing,
-      tariffs: editing.tariffs.filter((_, i) => i !== idx),
+      tariffs: next,
+      startPriceLabel: formatStartPrice(next, editing.startPriceLabel),
     });
   }
 
@@ -60,6 +79,9 @@ export default function AdminArenasPage() {
         ...(t.badge?.trim() ? { badge: t.badge.trim() } : {}),
       }));
 
+    // Pastikan yang disimpan ke DB juga selalu sinkron dengan harga paket pertama
+    const syncedStartPrice = formatStartPrice(cleanTariffs, editing.startPriceLabel);
+
     const ok = await run(
       `${BASE}/${editing.key}`,
       'PATCH',
@@ -69,7 +91,7 @@ export default function AdminArenasPage() {
         title: editing.title,
         cardTitle: editing.cardTitle,
         badge: editing.badge,
-        startPriceLabel: editing.startPriceLabel,
+        startPriceLabel: syncedStartPrice,
         subtitle: editing.subtitle,
         tariffs: cleanTariffs,
       },
@@ -100,7 +122,7 @@ export default function AdminArenasPage() {
                     <h2 className="font-display mt-1.5 text-lg font-black text-white">{z.cardTitle}</h2>
                   </div>
                   <span className="font-display text-sm font-black text-[#00e5ff]">
-                    {z.startPriceLabel}
+                    {formatStartPrice(z.tariffs, z.startPriceLabel)}
                   </span>
                 </div>
                 <p className="text-xs text-muted">{z.subtitle}</p>
@@ -139,7 +161,7 @@ export default function AdminArenasPage() {
                 />
               </label>
               <label className="block space-y-1 text-xs font-semibold text-muted">
-                <span>Label Harga Mulai (di Kartu)</span>
+                <span>Label Harga Mulai (Otomatis dari paket ke-1)</span>
                 <input
                   className="field"
                   value={editing.startPriceLabel}
